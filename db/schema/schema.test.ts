@@ -17,5 +17,14 @@ describe("drizzle schema", () => {
     expect(schema.modelPrices).toBeDefined();
     expect(schema.aiUsageMonthly).toBeDefined();
     expect(schema.userPreferences).toBeDefined();
+    expect(schema.adminAuditLog).toBeDefined();
+  });
+
+  it("includes Better Auth admin plugin fields on user and session", () => {
+    expect(schema.user.role).toBeDefined();
+    expect(schema.user.banned).toBeDefined();
+    expect(schema.user.banReason).toBeDefined();
+    expect(schema.user.banExpires).toBeDefined();
+    expect(schema.session.impersonatedBy).toBeDefined();
   });
 });

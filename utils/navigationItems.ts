@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Grid2X2,
   Inbox,
+  Shield,
   Sparkles,
 } from "lucide-react";
 
@@ -43,6 +44,13 @@ export const primaryItems = [
     href: "/loggedin/activity",
     navicon: Activity,
     label: "AI activity",
+    adminOnly: true,
+  },
+  {
+    _id: "7",
+    href: "/admin",
+    navicon: Shield,
+    label: "Admin",
     adminOnly: true,
   },
 ];

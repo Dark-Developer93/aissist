@@ -1,9 +1,12 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { admin } from "better-auth/plugins";
+import { eq } from "drizzle-orm";
 
 import { getDb, hasDatabaseUrl, isBuildTime } from "@/db/client";
 import * as schema from "@/db/schema";
+import { isBootstrapAdminEmail } from "@/lib/admin/emails";
 import { queueAuthEmail } from "@/lib/email";
 import { withOnboardingCallback } from "@/lib/email/verifyUrl";
 import { ensureSystemDefaults } from "@/lib/data/system";
@@ -21,6 +24,10 @@ function appUrl(): string {
  * (verify + reset + rate limits). Google OAuth is disabled on this stack;
  * production still uses Convex NextAuth Google at `/api/convex-auth` until
  * cutover. `GOOGLE_CLIENT_*` env vars are kept for later.
+ *
+ * Admin roles come from the Better Auth admin plugin (`user.role`, ban
+ * fields). `ADMIN_EMAILS` (comma-separated) auto-promotes matching users
+ * on sign-up and sign-in.
  *
  * Schema validation is skipped at build time (and when DATABASE_URL is not
  * yet set) so Vercel previews can compile before Abdullah provisions Neon.
@@ -102,6 +109,55 @@ export const auth = betterAuth({
       maxAge: 5 * 60,
     },
   },
+  databaseHooks: {
+    user: {
+      create: {
+        async before(user) {
+          if (isBootstrapAdminEmail(user.email)) {
+            return {
+              data: {
+                ...user,
+                role: "admin",
+              },
+            };
+          }
+          return { data: user };
+        },
+      },
+    },
+    session: {
+      create: {
+        async after(session) {
+          if (!hasDatabaseUrl() || isBuildTime()) return;
+          try {
+            const db = getDb();
+            const rows = await db
+              .select({
+                id: schema.user.id,
+                email: schema.user.email,
+                role: schema.user.role,
+              })
+              .from(schema.user)
+              .where(eq(schema.user.id, session.userId))
+              .limit(1);
+            const row = rows[0];
+            if (
+              row &&
+              row.role !== "admin" &&
+              isBootstrapAdminEmail(row.email)
+            ) {
+              await db
+                .update(schema.user)
+                .set({ role: "admin", updatedAt: new Date() })
+                .where(eq(schema.user.id, row.id));
+            }
+          } catch (error) {
+            console.error("ADMIN_EMAILS bootstrap on sign-in failed", error);
+          }
+        },
+      },
+    },
+  },
   advanced: {
     database: {
       validateSchema: hasDatabaseUrl() && !isBuildTime(),
@@ -112,7 +168,13 @@ export const auth = betterAuth({
     "https://aissist-sadaqa.vercel.app",
     "https://*.vercel.app",
   ],
-  plugins: [nextCookies()],
+  plugins: [
+    admin({
+      defaultRole: "user",
+      adminRoles: ["admin"],
+    }),
+    nextCookies(),
+  ],
 });
 
 export type Session = typeof auth.$Infer.Session;
