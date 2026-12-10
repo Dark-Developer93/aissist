@@ -7,6 +7,8 @@ import { useAction, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { neonApi } from "@/lib/query/api-client";
 import { getPriorityLabel } from "@/utils";
 
 interface PlanItem {
@@ -25,6 +27,7 @@ interface PlanResult {
 
 export default function PlanMyDay() {
   const { toast } = useToast();
+  const neon = isNeonDataBackend();
   const propose = useAction(api.smart.planDay.propose);
   const accept = useMutation(api.smart.planDay.accept);
   const [loading, setLoading] = useState(false);
@@ -34,11 +37,17 @@ export default function PlanMyDay() {
   const run = async () => {
     setLoading(true);
     try {
-      const result = await propose({
-        tzOffsetMinutes: new Date().getTimezoneOffset(),
-        limit: 8,
-        useAi: true,
-      });
+      const result = neon
+        ? ((await neonApi.ai.planDay({
+            tzOffsetMinutes: new Date().getTimezoneOffset(),
+            limit: 8,
+            useAi: true,
+          })) as PlanResult & { items: PlanItem[] })
+        : await propose({
+            tzOffsetMinutes: new Date().getTimezoneOffset(),
+            limit: 8,
+            useAi: true,
+          });
       setPlan({
         items: result.items,
         summary: result.summary,
@@ -61,14 +70,22 @@ export default function PlanMyDay() {
     if (!plan?.items.length) return;
     setAccepting(true);
     try {
-      const { updated } = await accept({
-        taskIds: plan.items.map((item) => item.id),
-        tzOffsetMinutes: new Date().getTimezoneOffset(),
-      });
-      toast({
-        title: `Scheduled ${updated} task${updated === 1 ? "" : "s"} for today`,
-        duration: 3000,
-      });
+      if (neon) {
+        await neonApi.ai.acceptPlan(plan.items.map((item) => item.id));
+        toast({
+          title: `Scheduled ${plan.items.length} task${plan.items.length === 1 ? "" : "s"} for today`,
+          duration: 3000,
+        });
+      } else {
+        const { updated } = await accept({
+          taskIds: plan.items.map((item) => item.id),
+          tzOffsetMinutes: new Date().getTimezoneOffset(),
+        });
+        toast({
+          title: `Scheduled ${updated} task${updated === 1 ? "" : "s"} for today`,
+          duration: 3000,
+        });
+      }
       setPlan(null);
     } catch {
       toast({

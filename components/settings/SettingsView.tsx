@@ -21,12 +21,18 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/convex/_generated/api";
+import { isNeonDataBackend } from "@/lib/data/backend";
 import {
   DEFAULT_PREFERENCES,
   type DefaultLandingPage,
   type ThemePreference,
   type WeekStartDay,
-} from "@/convex/lib/preferences";
+} from "@/lib/preferences";
+import {
+  useNeonExport,
+  useNeonPreferences,
+  useUpdatePreferencesMutation,
+} from "@/lib/query/hooks";
 
 const WEEK_DAYS: { value: string; label: string }[] = [
   { value: "0", label: "Sunday" },
@@ -86,9 +92,13 @@ export default function SettingsView() {
   const { data: session } = useSession();
   const { toast } = useToast();
   const { setTheme } = useTheme();
+  const neon = isNeonDataBackend();
   const prefs = useQuery(api.preferences.get);
   const update = useMutation(api.preferences.update);
   const exportPayload = useQuery(api.preferences.exportData);
+  const neonPrefs = useNeonPreferences(neon);
+  const updateNeon = useUpdatePreferencesMutation();
+  const neonExport = useNeonExport(neon);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [browserTz, setBrowserTz] = useState("UTC");
@@ -97,8 +107,10 @@ export default function SettingsView() {
     setBrowserTz(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   }, []);
 
-  const preferences = prefs ?? DEFAULT_PREFERENCES;
-  const loading = prefs === undefined;
+  const resolvedPrefs = neon ? neonPrefs.data : prefs;
+  const preferences = resolvedPrefs ?? DEFAULT_PREFERENCES;
+  const loading = neon ? neonPrefs.isLoading : prefs === undefined;
+  const exportData = neon ? neonExport.data : exportPayload;
 
   const timeZones = useMemo(() => {
     const supported =
@@ -128,7 +140,11 @@ export default function SettingsView() {
   ) => {
     setSaving(true);
     try {
-      await update(next);
+      if (neon) {
+        await updateNeon.mutateAsync(next);
+      } else {
+        await update(next);
+      }
       if (next.theme) {
         setTheme(next.theme);
       }
@@ -143,13 +159,13 @@ export default function SettingsView() {
   };
 
   const downloadExport = () => {
-    if (!exportPayload) {
+    if (!exportData) {
       toast({ title: "Export isn't ready yet", duration: 2500 });
       return;
     }
     setExporting(true);
     try {
-      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
         type: "application/json",
       });
       const url = URL.createObjectURL(blob);

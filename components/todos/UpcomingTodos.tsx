@@ -8,9 +8,12 @@ import AddTaskWrapper from "@/components/add-tasks/AddTaskWrapper";
 import Loading from "@/components/loading/Loading";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatDate } from "@/utils";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { useNeonOverdueTodos, useNeonTodosByDate } from "@/lib/query/hooks";
 import Todos from "./Todos";
 
 const UpcomingTodos = () => {
+  const neon = isNeonDataBackend();
   const tzOffsetMinutes = new Date().getTimezoneOffset();
   const groupTodosByDate = useQuery(api.queries.todos.groupTodosByDate, {
     tzOffsetMinutes,
@@ -19,11 +22,17 @@ const UpcomingTodos = () => {
     tzOffsetMinutes,
   });
 
-  if (groupTodosByDate === undefined || overdueTodos === undefined) {
+  const neonGrouped = useNeonTodosByDate(tzOffsetMinutes, neon);
+  const neonOverdue = useNeonOverdueTodos(tzOffsetMinutes, neon);
+
+  const grouped = neon ? neonGrouped.data : groupTodosByDate;
+  const overdue = neon ? neonOverdue.data : overdueTodos;
+
+  if (grouped === undefined || overdue === undefined) {
     return <Loading />;
   }
 
-  const upcomingDays = Object.keys(groupTodosByDate).sort();
+  const upcomingDays = Object.keys(grouped).sort();
 
   return (
     <div className="space-y-4">
@@ -32,13 +41,13 @@ const UpcomingTodos = () => {
         title="Upcoming"
         description="Tasks grouped by due date."
       />
-      {overdueTodos.length > 0 ? (
+      {overdue.length > 0 ? (
         <section className="space-y-2">
           <h2 className="font-display text-sm font-semibold text-red-700 dark:text-red-300">
             Overdue
           </h2>
           <div className="surface-paper px-3 sm:px-4">
-            <Todos items={overdueTodos} isoverdue />
+            <Todos items={overdue} isoverdue />
           </div>
         </section>
       ) : null}
@@ -52,9 +61,7 @@ const UpcomingTodos = () => {
           </p>
         ) : (
           upcomingDays.map((dueDateKey) => {
-            const items = groupTodosByDate[dueDateKey];
-            // Prefer a real dueDate ms for display so client-local formatting
-            // matches the user's timezone (ISO keys alone are UTC-parsed).
+            const items = grouped[dueDateKey];
             const displayDate = items[0]?.dueDate ?? dueDateKey;
             return (
               <section key={dueDateKey} className="space-y-2">

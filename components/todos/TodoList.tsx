@@ -5,23 +5,40 @@ import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { PageHeader } from "@/components/ui/page-header";
 import AddTaskEmptyCta from "@/components/add-tasks/AddTaskEmptyCta";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import {
+  useNeonCompletedTodos,
+  useNeonIncompleteTodos,
+  useNeonTodos,
+  useNeonTotalTodos,
+} from "@/lib/query/hooks";
 import AddTaskWrapper from "../add-tasks/AddTaskWrapper";
 import CompletedTodos from "./CompletedTodos";
 import Todos from "./Todos";
 import Loading from "../loading/Loading";
 
 const TodoList = () => {
+  const neon = isNeonDataBackend();
   const todos = useQuery(api.queries.todos.get);
   const completedTodos = useQuery(api.queries.todos.completedTodos);
   const inCompleteTodos = useQuery(api.queries.todos.inCompleteTodos);
   const totalTodos = useQuery(api.queries.todos.totalTodos);
 
-  // In COnvex if the query is loading returns `undefined`. https://github.com/get-convex/convex-js/blob/7003484b984c9ef35427637926ebd0ba1097a346/src/react/client.ts#L571
+  const neonTodos = useNeonTodos(neon);
+  const neonCompleted = useNeonCompletedTodos(neon);
+  const neonIncomplete = useNeonIncompleteTodos(neon);
+  const neonTotal = useNeonTotalTodos(neon);
+
+  const incomplete = neon ? neonIncomplete.data : inCompleteTodos;
+  const completed = neon ? neonCompleted.data : completedTodos;
+  const total = neon ? neonTotal.data : totalTodos;
+  const all = neon ? neonTodos.data : todos;
+
   if (
-    todos === undefined ||
-    completedTodos === undefined ||
-    inCompleteTodos === undefined ||
-    totalTodos === undefined
+    all === undefined ||
+    completed === undefined ||
+    incomplete === undefined ||
+    total === undefined
   ) {
     return <Loading />;
   }
@@ -32,16 +49,16 @@ const TodoList = () => {
         eyebrow="Tasks"
         title="Inbox"
         description={
-          inCompleteTodos.length === 0
+          incomplete.length === 0
             ? "Nothing waiting — capture the next thing on your mind."
-            : `${inCompleteTodos.length} open · ${totalTodos} done`
+            : `${incomplete.length} open · ${total} done`
         }
       />
       <div className="surface-paper px-3 py-1 sm:px-4">
         <div className="border-b border-brand-ink/5 py-2">
           <AddTaskWrapper />
         </div>
-        {inCompleteTodos.length === 0 ? (
+        {incomplete.length === 0 ? (
           <div className="flex flex-col items-center px-1 py-8 text-center">
             <p className="text-sm text-brand-muted">
               Your inbox is clear. Add a task to get started.
@@ -50,16 +67,16 @@ const TodoList = () => {
           </div>
         ) : (
           <div className="flex flex-col">
-            <Todos items={inCompleteTodos} />
+            <Todos items={incomplete} />
           </div>
         )}
-        {completedTodos.length > 0 ? (
+        {completed.length > 0 ? (
           <div className="flex flex-col border-t border-brand-ink/5">
-            <Todos items={completedTodos} />
+            <Todos items={completed} />
           </div>
         ) : null}
         <div className="pb-3 pt-1">
-          <CompletedTodos totalTodos={totalTodos} />
+          <CompletedTodos totalTodos={total} />
         </div>
       </div>
     </div>

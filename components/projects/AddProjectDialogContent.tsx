@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import { useToast } from "@/hooks/use-toast";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { useCreateProjectMutation } from "@/lib/query/hooks";
 import {
   DialogContent,
   DialogDescription,
@@ -20,8 +22,10 @@ const AddProjectDialogContent = () => {
   const form = useForm<ProjectFormValues>({ defaultValues: { name: "" } });
   const { toast } = useToast();
   const router = useRouter();
+  const neon = isNeonDataBackend();
 
   const createAProject = useMutation(api.queries.projects.createAProject);
+  const createNeon = useCreateProjectMutation();
 
   const onSubmit = async ({ name }: ProjectFormValues) => {
     const trimmedName = name.trim();
@@ -29,7 +33,9 @@ const AddProjectDialogContent = () => {
       return;
     }
 
-    const projectId = await createAProject({ name: trimmedName });
+    const projectId = neon
+      ? (await createNeon.mutateAsync(trimmedName)).id
+      : await createAProject({ name: trimmedName });
 
     if (!projectId) {
       toast({

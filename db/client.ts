@@ -46,10 +46,19 @@ export function createDb(connectionString: string): AppDb {
 /**
  * Lazy singleton for the app. During `next build` (before Neon exists), a
  * local placeholder URL is used so route modules can load without querying.
- * Runtime still requires a real DATABASE_URL.
+ *
+ * The placeholder must never serve production traffic: call
+ * `assertRuntimeDatabase()` from request handlers before querying.
  */
 export function getDb(): AppDb {
-  if (cached) return cached;
+  if (cached) {
+    if (usedPlaceholder && !isBuildTime()) {
+      throw new Error(
+        "DATABASE_URL is not set (refusing build-time placeholder at runtime)",
+      );
+    }
+    return cached;
+  }
   const url = process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED;
   if (!url) {
     if (isBuildTime()) {
@@ -62,6 +71,24 @@ export function getDb(): AppDb {
   usedPlaceholder = false;
   cached = createDb(url);
   return cached;
+}
+
+/**
+ * Call at the start of every request-time DB path. Fails loudly if the
+ * build placeholder would be used, or if DATABASE_URL is missing.
+ */
+export function assertRuntimeDatabase(): void {
+  if (isBuildTime()) {
+    return;
+  }
+  if (!hasDatabaseUrl()) {
+    throw new Error("DATABASE_URL is not set");
+  }
+  if (usedPlaceholder) {
+    throw new Error(
+      "DATABASE_URL is not set (refusing build-time placeholder at runtime)",
+    );
+  }
 }
 
 export function isUsingPlaceholderDb(): boolean {

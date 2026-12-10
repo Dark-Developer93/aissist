@@ -9,21 +9,34 @@ import { Button } from "@/components/ui/button";
 import ConfirmationDialog from "@/components/confirmation-dialog/ConfirmationDialog";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { useDeleteProjectMutation } from "@/lib/query/hooks";
 
 export default function DeleteProject({
   projectId,
 }: {
-  projectId: Id<"projects">;
+  projectId: Id<"projects"> | string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const neon = isNeonDataBackend();
   const deleteProjectAndItsTasks = useAction(
     api.queries.projects.deleteProjectAndItsTasks,
   );
+  const deleteNeon = useDeleteProjectMutation();
 
   const handleDelete = async () => {
     try {
-      await deleteProjectAndItsTasks({ projectId });
+      if (neon) {
+        await deleteNeon.mutateAsync({
+          id: String(projectId),
+          withTasks: true,
+        });
+      } else {
+        await deleteProjectAndItsTasks({
+          projectId: projectId as Id<"projects">,
+        });
+      }
       router.push("/loggedin/projects");
     } catch {
       toast({

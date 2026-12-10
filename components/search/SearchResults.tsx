@@ -10,14 +10,19 @@ import { PageHeader } from "@/components/ui/page-header";
 import { useAddTask } from "@/components/add-tasks/AddTaskProvider";
 import { api } from "@/convex/_generated/api";
 import { Doc } from "@/convex/_generated/dataModel";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import type { TodoDto } from "@/lib/data/types";
+import { neonApi } from "@/lib/query/api-client";
 
 type SearchStatus = "idle" | "loading" | "done" | "error";
+type SearchTodo = Doc<"todos"> | TodoDto;
 
 /** Runs the semantic search for `searchQuery` and lists the open matches. */
 const SearchResults = ({ searchQuery }: { searchQuery: string }) => {
-  const [searchResults, setSearchResults] = useState<Doc<"todos">[]>([]);
+  const [searchResults, setSearchResults] = useState<SearchTodo[]>([]);
   const [status, setStatus] = useState<SearchStatus>("idle");
   const { openAddTask } = useAddTask();
+  const neon = isNeonDataBackend();
 
   const vectorSearch = useAction(api.queries.search.searchTasks);
 
@@ -28,15 +33,18 @@ const SearchResults = ({ searchQuery }: { searchQuery: string }) => {
       return undefined;
     }
 
-    // Ignore results from a search that was superseded by a newer query.
     let isCurrent = true;
     setSearchResults([]);
     setStatus("loading");
 
-    vectorSearch({ query: searchQuery })
+    const run = neon
+      ? neonApi.search.tasks(searchQuery)
+      : vectorSearch({ query: searchQuery });
+
+    run
       .then((results) => {
         if (isCurrent) {
-          setSearchResults(results);
+          setSearchResults(results as SearchTodo[]);
           setStatus("done");
         }
       })
@@ -49,7 +57,7 @@ const SearchResults = ({ searchQuery }: { searchQuery: string }) => {
     return () => {
       isCurrent = false;
     };
-  }, [searchQuery, vectorSearch]);
+  }, [searchQuery, vectorSearch, neon]);
 
   const openResults = searchResults.filter((item) => !item.isCompleted);
 

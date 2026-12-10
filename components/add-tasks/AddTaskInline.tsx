@@ -35,6 +35,16 @@ import {
 } from "@/components/ui/popover";
 import { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { neonApi } from "@/lib/query/api-client";
+import {
+  useCreateSubTodoMutation,
+  useCreateTodoMutation,
+  useNeonDefaultLabel,
+  useNeonDefaultProject,
+  useNeonLabels,
+  useNeonProjects,
+} from "@/lib/query/hooks";
 import { cn } from "@/lib/utils";
 import { formatDate, formatDueDateTime } from "@/utils/date";
 import { priorityMap, getPriorityLabel } from "@/utils";
@@ -102,10 +112,19 @@ export default function AddTaskInline({
 }) {
   const { toast } = useToast();
   const { preferences } = usePreferences();
-  const projects = useQuery(api.queries.projects.getProjects) ?? [];
-  const labels = useQuery(api.queries.labels.getLabels) ?? [];
-  const defaultProject = useQuery(api.queries.projects.getDefaultProject);
-  const defaultLabel = useQuery(api.queries.labels.getDefaultLabel);
+  const neon = isNeonDataBackend();
+  const convexProjects = useQuery(api.queries.projects.getProjects);
+  const convexLabels = useQuery(api.queries.labels.getLabels);
+  const convexDefaultProject = useQuery(api.queries.projects.getDefaultProject);
+  const convexDefaultLabel = useQuery(api.queries.labels.getDefaultLabel);
+  const neonProjects = useNeonProjects(neon);
+  const neonLabels = useNeonLabels(neon);
+  const neonDefaultProject = useNeonDefaultProject(neon);
+  const neonDefaultLabel = useNeonDefaultLabel(neon);
+  const projects = (neon ? neonProjects.data : convexProjects) ?? [];
+  const labels = (neon ? neonLabels.data : convexLabels) ?? [];
+  const defaultProject = neon ? neonDefaultProject.data : convexDefaultProject;
+  const defaultLabel = neon ? neonDefaultLabel.data : convexDefaultLabel;
   const taskNameRef = useRef<HTMLInputElement | null>(null);
 
   const labelId = myLabelId || parentTask?.labelId || defaultLabel?._id || "";
@@ -120,6 +139,8 @@ export default function AddTaskInline({
   const createTodoEmbeddings = useAction(
     api.queries.todos.createTodoAndEmbeddings,
   );
+  const createNeonTodo = useCreateTodoMutation();
+  const createNeonSubTodo = useCreateSubTodoMutation();
   const parseQuickAdd = useAction(api.smart.quickAdd.parse);
   const checkDuplicates = useAction(api.smart.duplicates.check);
   const suggestMeta = useAction(api.smart.suggest.meta);
@@ -211,7 +232,13 @@ export default function AddTaskInline({
       labelId: values.labelId as Id<"labels">,
     };
 
-    if (parentId) {
+    if (neon) {
+      if (parentId) {
+        await createNeonSubTodo.mutateAsync({ ...task, parentId });
+      } else {
+        await createNeonTodo.mutateAsync(task);
+      }
+    } else if (parentId) {
       await createASubTodoEmbeddings({ ...task, parentId });
     } else {
       await createTodoEmbeddings(task);
@@ -241,14 +268,32 @@ export default function AddTaskInline({
       return;
     }
     try {
-      const result = await checkDuplicates({ title: values.taskName });
-      if (result.severity === "none" || result.matches.length === 0) {
+      const result = neon
+        ? ((await neonApi.ai.duplicates({
+            title: values.taskName,
+          })) as {
+            severity: "none" | "similar" | "likely";
+            hits: { id: string; title: string; score: number }[];
+          })
+        : await checkDuplicates({ title: values.taskName });
+      const matches = neon
+        ? (
+            result as {
+              hits: { id: string; title: string; score: number }[];
+            }
+          ).hits
+        : (
+            result as {
+              matches: { id: string; title: string; score: number }[];
+            }
+          ).matches;
+      if (result.severity === "none" || matches.length === 0) {
         await saveTask(values);
         return;
       }
       setDuplicateState({
-        severity: result.severity,
-        matches: result.matches,
+        severity: result.severity as "similar" | "likely",
+        matches,
         pending: values,
       });
     } catch {
@@ -288,10 +333,12 @@ export default function AddTaskInline({
       if (!parentId && preferences.autoSuggestOnNewTasks) {
         setParsing(true);
         try {
-          const parsed = await parseQuickAdd({
-            text: values.taskName,
-            tzOffsetMinutes: new Date().getTimezoneOffset(),
-          });
+          const parsed = neon
+            ? await neonApi.ai.quickAdd(values.taskName)
+            : await parseQuickAdd({
+                text: values.taskName,
+                tzOffsetMinutes: new Date().getTimezoneOffset(),
+              });
           if (parsed.title.trim()) {
             const merged = mergeParsedIntoValues(values, parsed);
             form.setValue("taskName", merged.taskName);
@@ -332,10 +379,12 @@ export default function AddTaskInline({
     }
     setParsing(true);
     try {
-      const parsed = await parseQuickAdd({
-        text,
-        tzOffsetMinutes: new Date().getTimezoneOffset(),
-      });
+      const parsed = neon
+        ? await neonApi.ai.quickAdd(text)
+        : await parseQuickAdd({
+            text,
+            tzOffsetMinutes: new Date().getTimezoneOffset(),
+          });
       if (!parsed.title.trim()) {
         toast({
           title: "Couldn't find a task title in that text",
@@ -351,8 +400,14 @@ export default function AddTaskInline({
         projectName: parsed.projectName,
         labelId: parsed.labelId,
         labelName: parsed.labelName,
-        projects: parsed.projects,
-        labels: parsed.labels,
+        projects:
+          "projects" in parsed && Array.isArray(parsed.projects)
+            ? parsed.projects
+            : [],
+        labels:
+          "labels" in parsed && Array.isArray(parsed.labels)
+            ? parsed.labels
+            : [],
       });
       // Prefill the form so "Edit" leaves the user with the parsed fields.
       form.setValue("taskName", parsed.title);
@@ -425,22 +480,35 @@ export default function AddTaskInline({
     const seq = suggestSeq.current;
     suggestTimer.current = setTimeout(async () => {
       try {
-        const result = await suggestMeta({ title: trimmed });
+        const result = neon
+          ? ((await neonApi.ai.suggestMeta({ title: trimmed })) as {
+              projectId: string | null;
+              labelId: string | null;
+              priority: number | null;
+              support: number;
+            })
+          : await suggestMeta({ title: trimmed });
         if (seq !== suggestSeq.current) return;
         if (result.support === 0) {
           setMetaSuggestion(null);
           return;
         }
+        const convexResult = result as {
+          projects?: { id: string; name: string }[];
+          labels?: { id: string; name: string }[];
+        };
+        const projectName = neon
+          ? projects.find((p) => p._id === result.projectId)?.name
+          : convexResult.projects?.find((p) => p.id === result.projectId)?.name;
+        const labelName = neon
+          ? labels.find((l) => l._id === result.labelId)?.name
+          : convexResult.labels?.find((l) => l.id === result.labelId)?.name;
         setMetaSuggestion({
           projectId: result.projectId,
           labelId: result.labelId,
           priority: result.priority,
-          projectName: result.projects.find(
-            (p: { id: string; name: string }) => p.id === result.projectId,
-          )?.name,
-          labelName: result.labels.find(
-            (l: { id: string; name: string }) => l.id === result.labelId,
-          )?.name,
+          projectName,
+          labelName,
           support: result.support,
         });
       } catch {
@@ -708,7 +776,7 @@ export default function AddTaskInline({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {labels.map((label: Doc<"labels">) => (
+                      {labels.map((label) => (
                         <SelectItem key={label._id} value={label._id}>
                           {label?.name}
                         </SelectItem>
@@ -743,7 +811,7 @@ export default function AddTaskInline({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {projects.map((project: Doc<"projects">) => (
+                        {projects.map((project) => (
                           <SelectItem key={project._id} value={project._id}>
                             {project?.name}
                           </SelectItem>
