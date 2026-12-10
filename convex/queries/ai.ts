@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { api } from "@/convex/_generated/api";
 import { action } from "@/convex/_generated/server";
 import {
-  checkRateLimit,
+  assertNotRateLimited,
   trackedGenerateText,
 } from "@/convex/lib/aiTracking";
 import { embedContentWithRetry } from "@/convex/lib/gemini";
@@ -14,18 +14,6 @@ import {
 } from "@/convex/lib/suggestParse";
 
 export type { SuggestedItem };
-
-async function assertNotRateLimited(
-  ctx: Parameters<typeof checkRateLimit>[0],
-  userId: Parameters<typeof checkRateLimit>[1],
-) {
-  const limited = await checkRateLimit(ctx, userId);
-  if (limited) {
-    throw new Error(
-      `You're sending requests faster than the free Gemini tier allows. Try again in ${limited.retryAfterSeconds}s.`,
-    );
-  }
-}
 
 /**
  * Suggests missing project tasks. Nothing is saved here — the UI shows the

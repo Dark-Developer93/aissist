@@ -1,4 +1,10 @@
-export { formatDate } from "./date";
+export {
+  combineLocalDateAndTime,
+  formatDate,
+  formatDueDateTime,
+  hasLocalTime,
+  toTimeInputValue,
+} from "./date";
 export { primaryItems } from "./navigationItems";
 export const priorityMap = {
   highest: 4,

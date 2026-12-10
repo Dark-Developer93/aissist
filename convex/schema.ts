@@ -93,6 +93,8 @@ export default defineSchema({
     priority: v.float64(),
     isCompleted: v.boolean(),
     embedding: v.optional(v.array(v.float64())),
+    /** Set by "Plan my day" accept; lower comes first. Cleared on re-plan. */
+    planOrder: v.optional(v.number()),
   }).vectorIndex("by_embedding", {
     vectorField: "embedding",
     dimensions: 1536,

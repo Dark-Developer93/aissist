@@ -1,12 +1,11 @@
 "use client";
 
-import { Dispatch, SetStateAction, useEffect } from "react";
-import { CalendarIcon, Inbox, List, Tag, Text } from "lucide-react";
+import { Dispatch, SetStateAction, useEffect, useRef, useState } from "react";
+import { CalendarIcon, Inbox, List, Sparkles, Tag, Text } from "lucide-react";
 import { useAction, useQuery } from "convex/react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { format } from "date-fns";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -29,8 +28,13 @@ import {
 import { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
 import { cn } from "@/lib/utils";
-import { formatDate } from "@/utils/date";
+import { formatDate, formatDueDateTime } from "@/utils/date";
 import { priorityMap, getPriorityLabel } from "@/utils";
+import DuplicateWarning from "@/components/smart/DuplicateWarning";
+import MetaSuggestions from "@/components/smart/MetaSuggestions";
+import QuickAddPreview, {
+  type QuickAddPreviewData,
+} from "@/components/smart/QuickAddPreview";
 import {
   Select,
   SelectContent,
@@ -66,6 +70,8 @@ const toPriorityNumber = (value: string) => {
   return Number.isNaN(parsed) ? priorityMap.medium : parsed;
 };
 
+type FormValues = z.infer<typeof FormSchema>;
+
 export default function AddTaskInline({
   setShowAddTask,
   parentTask,
@@ -90,10 +96,12 @@ export default function AddTaskInline({
   const createASubTodoEmbeddings = useAction(
     api.queries.subTodos.createSubTodoAndEmbeddings,
   );
-
   const createTodoEmbeddings = useAction(
     api.queries.todos.createTodoAndEmbeddings,
   );
+  const parseQuickAdd = useAction(api.smart.quickAdd.parse);
+  const checkDuplicates = useAction(api.smart.duplicates.check);
+  const suggestMeta = useAction(api.smart.suggest.meta);
 
   const defaultValues = {
     taskName: "",
@@ -104,13 +112,32 @@ export default function AddTaskInline({
     labelId,
   };
 
-  const form = useForm<z.infer<typeof FormSchema>>({
+  const form = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
     defaultValues,
   });
 
-  // The default project/label are looked up from Convex, so they may arrive
-  // after the first render. Fill them in unless the user already picked one.
+  const [quickPreview, setQuickPreview] = useState<QuickAddPreviewData | null>(
+    null,
+  );
+  const [parsing, setParsing] = useState(false);
+  const [confirmingQuick, setConfirmingQuick] = useState(false);
+  const [duplicateState, setDuplicateState] = useState<{
+    severity: "similar" | "likely";
+    matches: { id: string; title: string; score: number }[];
+    pending: FormValues;
+  } | null>(null);
+  const [metaSuggestion, setMetaSuggestion] = useState<{
+    projectId: string | null;
+    labelId: string | null;
+    priority: number | null;
+    projectName?: string | null;
+    labelName?: string | null;
+    support: number;
+  } | null>(null);
+  const suggestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suggestSeq = useRef(0);
+
   useEffect(() => {
     if (projectId && !form.getValues("projectId")) {
       form.setValue("projectId", projectId);
@@ -120,36 +147,70 @@ export default function AddTaskInline({
     }
   }, [form, projectId, labelId]);
 
-  async function onSubmit(values: z.infer<typeof FormSchema>) {
-    const { taskName, description, dueDate } = values;
-    const selectedPriority = values.priority;
-    const selectedProjectId = values.projectId;
-    const selectedLabelId = values.labelId;
+  useEffect(() => {
+    return () => {
+      if (suggestTimer.current) clearTimeout(suggestTimer.current);
+    };
+  }, []);
 
-    if (!selectedProjectId || !selectedLabelId) {
-      return;
-    }
-
+  const saveTask = async (values: FormValues) => {
+    // Calendar picks are local midnight; quick-add may include a clock time.
+    const due = values.dueDate;
+    const hasClock =
+      due.getHours() !== 0 || due.getMinutes() !== 0 || due.getSeconds() !== 0;
     const task = {
-      taskName,
-      description,
-      priority: toPriorityNumber(selectedPriority),
-      dueDate: new Date(formatDate(dueDate)).valueOf(),
-      projectId: selectedProjectId as Id<"projects">,
-      labelId: selectedLabelId as Id<"labels">,
+      taskName: values.taskName,
+      description: values.description,
+      priority: toPriorityNumber(values.priority),
+      dueDate: hasClock ? due.valueOf() : new Date(formatDate(due)).valueOf(),
+      projectId: values.projectId as Id<"projects">,
+      labelId: values.labelId as Id<"labels">,
     };
 
+    if (parentId) {
+      await createASubTodoEmbeddings({ ...task, parentId });
+    } else {
+      await createTodoEmbeddings(task);
+    }
+    toast({
+      title: parentId ? "Sub-task added" : "Task added",
+      duration: 3000,
+    });
+    form.reset({ ...defaultValues });
+    setQuickPreview(null);
+    setDuplicateState(null);
+    setMetaSuggestion(null);
+  };
+
+  const runDuplicateGate = async (values: FormValues) => {
+    // Sub-tasks skip duplicate search against top-level todos for now.
+    if (parentId) {
+      await saveTask(values);
+      return;
+    }
     try {
-      if (parentId) {
-        await createASubTodoEmbeddings({ ...task, parentId });
-      } else {
-        await createTodoEmbeddings(task);
+      const result = await checkDuplicates({ title: values.taskName });
+      if (result.severity === "none" || result.matches.length === 0) {
+        await saveTask(values);
+        return;
       }
-      toast({
-        title: parentId ? "Sub-task added" : "Task added",
-        duration: 3000,
+      setDuplicateState({
+        severity: result.severity,
+        matches: result.matches,
+        pending: values,
       });
-      form.reset({ ...defaultValues });
+    } catch {
+      // If the check fails (rate limit / Gemini), still allow add.
+      await saveTask(values);
+    }
+  };
+
+  async function onSubmit(values: FormValues) {
+    if (!values.projectId || !values.labelId) {
+      return;
+    }
+    try {
+      await runDuplicateGate(values);
     } catch {
       toast({
         title: "Couldn't add the task. Please try again.",
@@ -157,6 +218,141 @@ export default function AddTaskInline({
       });
     }
   }
+
+  const handleParse = async () => {
+    const text = form.getValues("taskName");
+    if (!text.trim()) {
+      toast({ title: "Type a task first", duration: 2000 });
+      return;
+    }
+    setParsing(true);
+    try {
+      const parsed = await parseQuickAdd({
+        text,
+        tzOffsetMinutes: new Date().getTimezoneOffset(),
+      });
+      if (!parsed.title.trim()) {
+        toast({
+          title: "Couldn't find a task title in that text",
+          duration: 3000,
+        });
+        return;
+      }
+      setQuickPreview({
+        title: parsed.title,
+        dueDate: parsed.dueDate,
+        priority: parsed.priority,
+        projectId: parsed.projectId,
+        projectName: parsed.projectName,
+        labelId: parsed.labelId,
+        labelName: parsed.labelName,
+        projects: parsed.projects,
+        labels: parsed.labels,
+      });
+      // Prefill the form so "Edit" leaves the user with the parsed fields.
+      form.setValue("taskName", parsed.title);
+      if (parsed.dueDate) {
+        form.setValue("dueDate", new Date(parsed.dueDate));
+      }
+      if (parsed.priority != null) {
+        form.setValue("priority", getPriorityString(parsed.priority));
+      }
+      if (parsed.projectId) {
+        form.setValue("projectId", parsed.projectId);
+      }
+      if (parsed.labelId) {
+        form.setValue("labelId", parsed.labelId);
+      }
+    } catch {
+      toast({
+        title: "Couldn't parse that task",
+        duration: 3000,
+      });
+    } finally {
+      setParsing(false);
+    }
+  };
+
+  const confirmQuickAdd = async () => {
+    if (!quickPreview) return;
+    setConfirmingQuick(true);
+    try {
+      const values: FormValues = {
+        taskName: quickPreview.title,
+        description: form.getValues("description") || "",
+        dueDate: quickPreview.dueDate
+          ? new Date(quickPreview.dueDate)
+          : form.getValues("dueDate"),
+        priority:
+          quickPreview.priority != null
+            ? getPriorityString(quickPreview.priority)
+            : form.getValues("priority"),
+        projectId:
+          quickPreview.projectId || form.getValues("projectId") || projectId,
+        labelId: quickPreview.labelId || form.getValues("labelId") || labelId,
+      };
+      await runDuplicateGate(values);
+      setQuickPreview(null);
+    } catch {
+      toast({
+        title: "Couldn't add the task. Please try again.",
+        duration: 3000,
+      });
+    } finally {
+      setConfirmingQuick(false);
+    }
+  };
+
+  const scheduleMetaSuggest = (title: string) => {
+    if (parentId || quickPreview) return;
+    if (suggestTimer.current) clearTimeout(suggestTimer.current);
+    const trimmed = title.trim();
+    if (trimmed.length < 4) {
+      setMetaSuggestion(null);
+      return;
+    }
+    suggestSeq.current += 1;
+    const seq = suggestSeq.current;
+    suggestTimer.current = setTimeout(async () => {
+      try {
+        const result = await suggestMeta({ title: trimmed });
+        if (seq !== suggestSeq.current) return;
+        if (result.support === 0) {
+          setMetaSuggestion(null);
+          return;
+        }
+        setMetaSuggestion({
+          projectId: result.projectId,
+          labelId: result.labelId,
+          priority: result.priority,
+          projectName: result.projects.find(
+            (p: { id: string; name: string }) => p.id === result.projectId,
+          )?.name,
+          labelName: result.labels.find(
+            (l: { id: string; name: string }) => l.id === result.labelId,
+          )?.name,
+          support: result.support,
+        });
+      } catch {
+        // Silent: suggestions are best-effort.
+      }
+    }, 900);
+  };
+
+  const applyMeta = () => {
+    if (!metaSuggestion) return;
+    if (metaSuggestion.projectId) {
+      form.setValue("projectId", metaSuggestion.projectId);
+    }
+    if (metaSuggestion.labelId) {
+      form.setValue("labelId", metaSuggestion.labelId);
+    }
+    if (metaSuggestion.priority != null) {
+      form.setValue("priority", getPriorityString(metaSuggestion.priority));
+    }
+    setMetaSuggestion(null);
+  };
+
   return (
     <div>
       <Form {...form}>
@@ -170,18 +366,81 @@ export default function AddTaskInline({
             render={({ field }) => (
               <FormItem>
                 <FormControl>
-                  <Input
-                    id="taskName"
-                    type="text"
-                    placeholder="Enter your Task name"
-                    className="border-0 font-semibold text-lg"
-                    {...field}
-                  />
+                  <div className="flex items-center gap-1">
+                    <Input
+                      id="taskName"
+                      type="text"
+                      placeholder='Task name, or "call Sam tomorrow 3pm p1 #work"'
+                      className="border-0 font-semibold text-lg"
+                      {...field}
+                      onChange={(event) => {
+                        field.onChange(event);
+                        scheduleMetaSuggest(event.target.value);
+                      }}
+                    />
+                    {!parentId && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0"
+                        title="Parse natural language"
+                        aria-label="Parse natural language"
+                        disabled={parsing}
+                        onClick={handleParse}
+                      >
+                        <Sparkles
+                          className={cn(
+                            "h-4 w-4 text-primary",
+                            parsing && "animate-pulse",
+                          )}
+                        />
+                      </Button>
+                    )}
+                  </div>
                 </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
+
+          {quickPreview && (
+            <QuickAddPreview
+              data={quickPreview}
+              confirming={confirmingQuick}
+              onCancel={() => setQuickPreview(null)}
+              onConfirm={confirmQuickAdd}
+            />
+          )}
+
+          {duplicateState && (
+            <DuplicateWarning
+              severity={duplicateState.severity}
+              matches={duplicateState.matches}
+              onDismiss={() => setDuplicateState(null)}
+              onAddAnyway={async () => {
+                const { pending } = duplicateState;
+                setDuplicateState(null);
+                try {
+                  await saveTask(pending);
+                } catch {
+                  toast({
+                    title: "Couldn't add the task. Please try again.",
+                    duration: 3000,
+                  });
+                }
+              }}
+            />
+          )}
+
+          {metaSuggestion && !quickPreview && !duplicateState && (
+            <MetaSuggestions
+              suggestion={metaSuggestion}
+              onApply={applyMeta}
+              onDismiss={() => setMetaSuggestion(null)}
+            />
+          )}
+
           <FormField
             control={form.control}
             name="description"
@@ -201,7 +460,7 @@ export default function AddTaskInline({
               </FormItem>
             )}
           />
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
             <FormField
               control={form.control}
               name="dueDate"
@@ -219,7 +478,7 @@ export default function AddTaskInline({
                         >
                           <CalendarIcon className="h-4 w-4 text-primary" />
                           {field.value ? (
-                            format(field.value, "PPP")
+                            formatDueDateTime(field.value)
                           ) : (
                             <span>Pick a date</span>
                           )}
@@ -246,7 +505,13 @@ export default function AddTaskInline({
                 <FormItem>
                   <Select
                     onValueChange={field.onChange}
-                    defaultValue={getPriorityString(parseInt(priority, 10))}
+                    value={
+                      field.value in priorityMap
+                        ? field.value
+                        : getPriorityString(
+                            parseInt(field.value || priority, 10),
+                          )
+                    }
                   >
                     <FormControl>
                       <SelectTrigger className="gap-2">
@@ -325,11 +590,16 @@ export default function AddTaskInline({
               <Button
                 className="bg-gray-300/40 text-gray-950 px-6 hover:bg-gray-300"
                 variant="outline"
+                type="button"
                 onClick={() => setShowAddTask(false)}
               >
                 Cancel
               </Button>
-              <Button className="px-6" type="submit">
+              <Button
+                className="px-6"
+                type="submit"
+                disabled={!!quickPreview || !!duplicateState}
+              >
                 Add task
               </Button>
             </div>

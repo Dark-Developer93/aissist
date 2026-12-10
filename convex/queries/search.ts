@@ -4,7 +4,7 @@ import { action, internalQuery } from "../_generated/server";
 import { api, internal } from "../_generated/api";
 import { Doc, Id } from "../_generated/dataModel";
 import { getAuthUserId } from "../lib/ownership";
-import { checkRateLimit, trackedEmbed } from "../lib/aiTracking";
+import { assertNotRateLimited, trackedEmbed } from "../lib/aiTracking";
 
 const RESULT_LIMIT = 16;
 
@@ -43,12 +43,7 @@ export const searchTasks = action({
       return [];
     }
 
-    const limited = await checkRateLimit(ctx, userId);
-    if (limited) {
-      throw new Error(
-        `You're sending requests faster than the free Gemini tier allows. Try again in ${limited.retryAfterSeconds}s.`,
-      );
-    }
+    await assertNotRateLimited(ctx, userId);
 
     const embedding = await trackedEmbed(
       ctx,
