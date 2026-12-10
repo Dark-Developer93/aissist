@@ -1,12 +1,16 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { LogOut, Settings } from "lucide-react";
 
 import { signOutAction } from "@/app/actions/auth-action";
 import SupportMenuItem from "@/components/support/SupportMenuItem";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { authClient } from "@/lib/auth-client";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,12 +21,17 @@ import {
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
 
-const UserProfile = () => {
-  const { data: session } = useSession();
-  const imageUrl = session?.user?.image;
-  const name = session?.user?.name;
-  const email = session?.user?.email;
-
+function UserProfileMenu({
+  imageUrl,
+  name,
+  email,
+  logout,
+}: {
+  imageUrl?: string | null;
+  name?: string | null;
+  email?: string | null;
+  logout: ReactNode;
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild className="hover:cursor-pointer">
@@ -78,20 +87,63 @@ const UserProfile = () => {
         </DropdownMenuItem>
         <SupportMenuItem />
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <form action={signOutAction} className="w-full">
-            <button
-              type="submit"
-              className="flex w-full items-center gap-2 px-2 py-1.5 text-sm"
-            >
-              <LogOut className="h-4 w-4 text-brand-muted" />
-              Logout
-            </button>
-          </form>
-        </DropdownMenuItem>
+        <DropdownMenuItem asChild>{logout}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
-};
+}
 
-export default UserProfile;
+function UserProfileNeon() {
+  const router = useRouter();
+  const { data: session } = authClient.useSession();
+
+  return (
+    <UserProfileMenu
+      imageUrl={session?.user?.image}
+      name={session?.user?.name}
+      email={session?.user?.email}
+      logout={
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 px-2 py-1.5 text-sm"
+          onClick={async () => {
+            await authClient.signOut();
+            router.push("/auth/signin");
+            router.refresh();
+          }}
+        >
+          <LogOut className="h-4 w-4 text-brand-muted" />
+          Logout
+        </button>
+      }
+    />
+  );
+}
+
+function UserProfileConvex() {
+  const { data: session } = useSession();
+
+  return (
+    <UserProfileMenu
+      imageUrl={session?.user?.image}
+      name={session?.user?.name}
+      email={session?.user?.email}
+      logout={
+        <form action={signOutAction} className="w-full">
+          <button
+            type="submit"
+            className="flex w-full items-center gap-2 px-2 py-1.5 text-sm"
+          >
+            <LogOut className="h-4 w-4 text-brand-muted" />
+            Logout
+          </button>
+        </form>
+      }
+    />
+  );
+}
+
+export default function UserProfile() {
+  if (isNeonDataBackend()) return <UserProfileNeon />;
+  return <UserProfileConvex />;
+}
