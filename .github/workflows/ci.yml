@@ -35,7 +35,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-          cache: yarn
+
+      # package.json pins engines.yarn to 1.22.19; the runner ships a newer 1.x.
+      - name: Use Yarn 1.22.19
+        run: npm install --global --force yarn@1.22.19
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/yarn
+          key: yarn-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+          restore-keys: yarn-${{ runner.os }}-
 
       - name: Install
         run: yarn install --frozen-lockfile
