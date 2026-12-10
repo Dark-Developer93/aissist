@@ -4,6 +4,7 @@ import { Dot } from "lucide-react";
 import { useQuery } from "convex/react";
 
 import { api } from "@/convex/_generated/api";
+import AddTaskEmptyCta from "@/components/add-tasks/AddTaskEmptyCta";
 import AddTaskWrapper from "@/components/add-tasks/AddTaskWrapper";
 import PlanMyDay from "@/components/smart/PlanMyDay";
 import Todos from "@/components/todos/Todos";
@@ -55,16 +56,19 @@ const TodayTodos = () => {
           {formatDate(new Date(), "weekday")}
         </p>
         <div className="surface-paper px-3 sm:px-4">
+          <div className="border-b border-brand-ink/5 py-2">
+            <AddTaskWrapper dueToday />
+          </div>
           {todayTodos.length === 0 ? (
-            <p className="px-1 py-8 text-center text-sm text-brand-muted">
-              Nothing scheduled for today yet. Plan your day or add a task.
-            </p>
+            <div className="flex flex-col items-center px-1 py-8 text-center">
+              <p className="text-sm text-brand-muted">
+                Nothing scheduled for today yet. Plan your day or add a task.
+              </p>
+              <AddTaskEmptyCta options={{ dueToday: true }} />
+            </div>
           ) : (
             <Todos items={todayTodos} />
           )}
-          <div className="border-t border-brand-ink/5 py-2">
-            <AddTaskWrapper />
-          </div>
         </div>
       </section>
     </div>

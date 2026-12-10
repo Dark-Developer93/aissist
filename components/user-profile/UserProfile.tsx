@@ -1,10 +1,12 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
-
-import { auth } from "@/auth";
-import { LifeBuoy, LogOut, Settings } from "lucide-react";
+import { useSession } from "next-auth/react";
+import { LogOut, Settings } from "lucide-react";
 
 import { signOutAction } from "@/app/actions/auth-action";
+import SupportMenuItem from "@/components/support/SupportMenuItem";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,8 +17,8 @@ import {
 } from "../ui/dropdown-menu";
 import { Button } from "../ui/button";
 
-const UserProfile = async () => {
-  const session = await auth();
+const UserProfile = () => {
+  const { data: session } = useSession();
   const imageUrl = session?.user?.image;
   const name = session?.user?.name;
   const email = session?.user?.email;
@@ -74,15 +76,7 @@ const UserProfile = async () => {
             Settings
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link
-            href="/support"
-            className="flex cursor-pointer items-center gap-2"
-          >
-            <LifeBuoy className="h-4 w-4 text-brand-muted" />
-            Support
-          </Link>
-        </DropdownMenuItem>
+        <SupportMenuItem />
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <form action={signOutAction} className="w-full">

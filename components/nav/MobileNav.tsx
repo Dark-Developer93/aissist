@@ -1,9 +1,13 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { Menu } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import Logo from "@/components/brand/Logo";
+import AddTaskNavButton from "@/components/add-tasks/AddTaskNavButton";
 import UserProfile from "@/components/user-profile/UserProfile";
 import SearchForm from "@/components/nav/SearchForm";
 import PrimaryNavList from "@/components/nav/PrimaryNavList";
@@ -16,9 +20,11 @@ const MobileNav = ({
   navTitle?: string;
   navLink?: string;
 }) => {
+  const [open, setOpen] = useState(false);
+
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-brand-ink/10 bg-brand-cream/95 px-4 backdrop-blur lg:h-16 lg:px-6">
-      <Sheet>
+      <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
           <Button
             variant="outline"
@@ -36,14 +42,14 @@ const MobileNav = ({
           <div className="flex h-14 items-center border-b border-brand-ink/10 px-4">
             <Logo />
           </div>
-          <nav
-            className="grid flex-1 gap-0.5 overflow-y-auto px-3 py-4 text-sm"
-            aria-label="Primary"
-          >
+          <div className="flex flex-1 flex-col overflow-y-auto px-3 py-4 text-sm">
+            <AddTaskNavButton onAfterClick={() => setOpen(false)} />
             <p className="mb-2 px-3 text-eyebrow">Workspace</p>
-            <PrimaryNavList closeOnNavigate />
-            <ProjectsNavLink closeOnNavigate />
-          </nav>
+            <nav className="grid gap-0.5" aria-label="Primary">
+              <PrimaryNavList closeOnNavigate />
+              <ProjectsNavLink closeOnNavigate />
+            </nav>
+          </div>
           <div className="border-t border-brand-ink/10 p-4">
             <UserProfile />
           </div>
