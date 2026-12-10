@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/embeddings",
-      "schedule": "*/10 * * * *"
+      "schedule": "0 4 * * *"
     },
     {
       "path": "/api/cron/ai-usage",
