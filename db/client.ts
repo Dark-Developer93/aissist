@@ -10,10 +10,23 @@ export type AppDb =
   | ReturnType<typeof drizzleNeon<typeof schema>>
   | ReturnType<typeof drizzleNode<typeof schema>>;
 
+/** Used only so `next build` can import auth routes before Neon is provisioned. */
+const BUILD_PLACEHOLDER_URL =
+  "postgresql://build:build@127.0.0.1:5432/build_placeholder";
+
 let cached: AppDb | null = null;
+let usedPlaceholder = false;
 
 function isNeonConnectionString(url: string): boolean {
   return /neon\.tech|neon\.build|@ep-/i.test(url);
+}
+
+export function isBuildTime(): boolean {
+  return process.env.NEXT_PHASE === "phase-production-build";
+}
+
+export function hasDatabaseUrl(): boolean {
+  return Boolean(process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED);
 }
 
 /**
@@ -30,18 +43,33 @@ export function createDb(connectionString: string): AppDb {
   return drizzleNode({ client: pool, schema });
 }
 
-/** Lazy singleton for the app. Throws if DATABASE_URL is missing. */
+/**
+ * Lazy singleton for the app. During `next build` (before Neon exists), a
+ * local placeholder URL is used so route modules can load without querying.
+ * Runtime still requires a real DATABASE_URL.
+ */
 export function getDb(): AppDb {
   if (cached) return cached;
-  const url = process.env.DATABASE_URL;
+  const url = process.env.DATABASE_URL || process.env.DATABASE_URL_UNPOOLED;
   if (!url) {
+    if (isBuildTime()) {
+      usedPlaceholder = true;
+      cached = createDb(BUILD_PLACEHOLDER_URL);
+      return cached;
+    }
     throw new Error("DATABASE_URL is not set");
   }
+  usedPlaceholder = false;
   cached = createDb(url);
   return cached;
+}
+
+export function isUsingPlaceholderDb(): boolean {
+  return usedPlaceholder;
 }
 
 /** Test helper: swap or clear the singleton. */
 export function setDbForTests(db: AppDb | null): void {
   cached = db;
+  usedPlaceholder = false;
 }

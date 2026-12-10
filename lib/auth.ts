@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 
-import { getDb } from "@/db/client";
+import { getDb, hasDatabaseUrl, isBuildTime } from "@/db/client";
 import * as schema from "@/db/schema";
 import { queueAuthEmail } from "@/lib/email";
 
@@ -19,6 +19,9 @@ function appUrl(): string {
  * (verify + reset + rate limits). Google OAuth is disabled on this stack;
  * production still uses Convex NextAuth Google at `/api/convex-auth` until
  * cutover. `GOOGLE_CLIENT_*` env vars are kept for later.
+ *
+ * Schema validation is skipped at build time (and when DATABASE_URL is not
+ * yet set) so Vercel previews can compile before Abdullah provisions Neon.
  */
 export const auth = betterAuth({
   appName: "AIssist",
@@ -87,6 +90,11 @@ export const auth = betterAuth({
     cookieCache: {
       enabled: true,
       maxAge: 5 * 60,
+    },
+  },
+  advanced: {
+    database: {
+      validateSchema: hasDatabaseUrl() && !isBuildTime(),
     },
   },
   trustedOrigins: [
