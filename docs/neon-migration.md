@@ -14,7 +14,7 @@ Nothing is cut over to production until Abdullah approves.
 | Auth | Better Auth (**email + password only** for now) on the same DB |
 | Email | Nodemailer + React Email (not Resend) |
 | Client data | TanStack Query (`NEXT_PUBLIC_DATA_BACKEND=neon`) |
-| Jobs | Vercel Cron + `CRON_SECRET` |
+| Jobs | Vercel Cron + `CRON_SECRET` (daily on Hobby; embeddings `0 4 * * *`, usage rollup monthly) |
 
 ## Phases
 
