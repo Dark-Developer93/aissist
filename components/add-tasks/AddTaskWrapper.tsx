@@ -38,7 +38,7 @@ const AddTaskWrapper = ({
     <button
       type="button"
       onClick={() => setShowAddTask(true)}
-      className="group flex w-full items-center gap-2 rounded-xl border border-dashed border-brand-ink/15 bg-brand-cream/50 px-3 py-2.5 text-left transition-colors hover:border-brand-accent/50 hover:bg-brand-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
+      className="group flex w-full items-center gap-2 rounded-xl border border-dashed border-brand-ink/20 bg-brand-paper/60 px-3 py-2.5 text-left transition-colors hover:border-brand-accent/60 hover:bg-brand-accent/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
       aria-label={isSubTask ? "Add sub-task" : "Add a task"}
     >
       <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand-accent/25 text-brand-accentDark transition-colors group-hover:bg-brand-accent group-hover:text-brand-ink">

@@ -96,7 +96,7 @@ export function AddTaskProvider({ children }: { children: ReactNode }) {
     <AddTaskContext.Provider value={value}>
       {children}
       <Dialog open={isOpen} onOpenChange={(open) => !open && closeAddTask()}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto border-brand-ink/10 bg-brand-paper p-4 sm:max-w-xl sm:p-5">
+        <DialogContent className="max-h-[90vh] overflow-y-auto border-brand-ink/10 bg-brand-paper p-4 text-brand-ink sm:max-w-xl sm:p-5">
           <DialogHeader className="sr-only">
             <DialogTitle>Add task</DialogTitle>
             <DialogDescription>

@@ -55,7 +55,7 @@ export default function SupportMenuItem() {
       </DropdownMenuItem>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="border-brand-ink/10 bg-brand-paper sm:max-w-md">
+        <DialogContent className="border-brand-ink/10 bg-brand-paper text-brand-ink sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="font-display text-brand-ink">
               Need help?
@@ -66,7 +66,7 @@ export default function SupportMenuItem() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-ink/10 bg-brand-cream/70 px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-ink/10 bg-brand-cream/80 px-3 py-2.5">
             <Mail
               className="h-4 w-4 shrink-0 text-brand-accentDark"
               aria-hidden
