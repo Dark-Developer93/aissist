@@ -1,10 +1,12 @@
 import { v } from "convex/values";
 
-import { getStartOfDay, getEndOfDay } from "@/utils/date";
 import { mutation, query, action } from "../_generated/server";
 import { api } from "../_generated/api";
-import { Doc } from "../_generated/dataModel";
 import { trackedEmbed } from "../lib/aiTracking";
+import {
+  groupUpcomingTodos,
+  resolveTodayBounds,
+} from "../lib/dates";
 import {
   getAuthUserId,
   getOwnedTodo,
@@ -103,47 +105,56 @@ export const getTodosTotalByProjectId = query({
 });
 
 export const todayTodos = query({
-  args: {},
-  handler: async (ctx) => {
+  args: {
+    // Optional so a Convex deploy stays safe for old frontends that omit it.
+    tzOffsetMinutes: v.optional(v.number()),
+  },
+  handler: async (ctx, { tzOffsetMinutes }) => {
     const userId = await getAuthUserId(ctx);
-
-    if (userId) {
-      const todayStart = getStartOfDay();
-      const todayEnd = getEndOfDay();
-
-      const todos = await ctx.db
-        .query("todos")
-        .filter((q) => q.eq(q.field("userId"), userId))
-        .filter((q) =>
-          q.and(
-            q.gte(q.field("dueDate"), todayStart),
-            q.lte(q.field("dueDate"), todayEnd),
-          ),
-        )
-        .collect();
-      // Planned tasks first (planOrder), otherwise dueDate / insertion order.
-      return sortByPlanOrder(todos);
+    if (!userId) {
+      return [];
     }
-    return [];
+
+    const { start, end, inclusiveEnd } = resolveTodayBounds(
+      Date.now(),
+      tzOffsetMinutes,
+    );
+    const todos = await ctx.db
+      .query("todos")
+      .filter((q) => q.eq(q.field("userId"), userId))
+      .filter((q) =>
+        inclusiveEnd
+          ? q.and(
+              q.gte(q.field("dueDate"), start),
+              q.lte(q.field("dueDate"), end),
+            )
+          : q.and(
+              q.gte(q.field("dueDate"), start),
+              q.lt(q.field("dueDate"), end),
+            ),
+      )
+      .collect();
+    // Planned tasks first (planOrder), otherwise dueDate / insertion order.
+    return sortByPlanOrder(todos);
   },
 });
 
 export const overdueTodos = query({
-  args: {},
-  handler: async (ctx) => {
+  args: {
+    tzOffsetMinutes: v.optional(v.number()),
+  },
+  handler: async (ctx, { tzOffsetMinutes }) => {
     const userId = await getAuthUserId(ctx);
-
-    if (userId) {
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-
-      return await ctx.db
-        .query("todos")
-        .filter((q) => q.eq(q.field("userId"), userId))
-        .filter((q) => q.lt(q.field("dueDate"), todayStart.getTime()))
-        .collect();
+    if (!userId) {
+      return [];
     }
-    return [];
+
+    const { start } = resolveTodayBounds(Date.now(), tzOffsetMinutes);
+    return await ctx.db
+      .query("todos")
+      .filter((q) => q.eq(q.field("userId"), userId))
+      .filter((q) => q.lt(q.field("dueDate"), start))
+      .collect();
   },
 });
 
@@ -355,29 +366,21 @@ export const createTodoAndEmbeddings = action({
 });
 
 export const groupTodosByDate = query({
-  args: {},
-  handler: async (ctx) => {
+  args: {
+    tzOffsetMinutes: v.optional(v.number()),
+  },
+  handler: async (ctx, { tzOffsetMinutes }) => {
     const userId = await getAuthUserId(ctx);
-
-    if (userId) {
-      const todos = await ctx.db
-        .query("todos")
-        .filter((q) => q.eq(q.field("userId"), userId))
-        .filter((q) => q.gt(q.field("dueDate"), new Date().getTime()))
-        .collect();
-
-      const groupedTodos = todos.reduce<Record<string, Doc<"todos">[]>>(
-        (acc, todo) => {
-          const dueDate = new Date(todo.dueDate).toDateString();
-          acc[dueDate] = (acc[dueDate] || []).concat(todo);
-          return acc;
-        },
-        {},
-      );
-
-      return groupedTodos;
+    if (!userId) {
+      return {};
     }
-    return {};
+
+    const todos = await ctx.db
+      .query("todos")
+      .filter((q) => q.eq(q.field("userId"), userId))
+      .collect();
+
+    return groupUpcomingTodos(todos, Date.now(), tzOffsetMinutes);
   },
 });
 

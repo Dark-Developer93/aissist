@@ -11,12 +11,20 @@ import { formatDate } from "@/utils";
 import Todos from "./Todos";
 
 const UpcomingTodos = () => {
-  const groupTodosByDate = useQuery(api.queries.todos.groupTodosByDate);
-  const overdueTodos = useQuery(api.queries.todos.overdueTodos);
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
+  const groupTodosByDate = useQuery(api.queries.todos.groupTodosByDate, {
+    tzOffsetMinutes,
+  });
+  const overdueTodos = useQuery(api.queries.todos.overdueTodos, {
+    tzOffsetMinutes,
+  });
 
   if (groupTodosByDate === undefined || overdueTodos === undefined) {
     return <Loading />;
   }
+
+  const upcomingDays = Object.keys(groupTodosByDate).sort();
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -38,21 +46,25 @@ const UpcomingTodos = () => {
         <AddTaskWrapper />
       </div>
       <div className="space-y-6">
-        {Object.keys(groupTodosByDate || {}).length === 0 ? (
+        {upcomingDays.length === 0 ? (
           <p className="rounded-xl border border-dashed border-brand-ink/15 px-4 py-10 text-center text-sm text-brand-muted">
             No upcoming tasks with due dates.
           </p>
         ) : (
-          Object.keys(groupTodosByDate || {}).map((dueDate) => {
+          upcomingDays.map((dueDateKey) => {
+            const items = groupTodosByDate[dueDateKey];
+            // Prefer a real dueDate ms for display so client-local formatting
+            // matches the user's timezone (ISO keys alone are UTC-parsed).
+            const displayDate = items[0]?.dueDate ?? dueDateKey;
             return (
-              <section key={dueDate} className="space-y-2">
+              <section key={dueDateKey} className="space-y-2">
                 <p className="flex items-center gap-1 font-display text-sm font-semibold text-brand-ink">
-                  {formatDate(dueDate)}
+                  {formatDate(displayDate)}
                   <Dot className="h-4 w-4 text-brand-muted" aria-hidden />
-                  {formatDate(dueDate, "weekday")}
+                  {formatDate(displayDate, "weekday")}
                 </p>
                 <div className="surface-paper px-3 sm:px-4">
-                  <Todos items={groupTodosByDate[dueDate]} />
+                  <Todos items={items} />
                   <div className="border-t border-brand-ink/5 py-2">
                     <AddTaskWrapper />
                   </div>
