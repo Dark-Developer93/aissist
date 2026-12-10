@@ -54,12 +54,21 @@ type UsersResponse = {
 export function UsersPanel({
   initialData,
   currentAdminId,
+  initialSelectedUserId,
 }: {
   initialData?: UsersResponse | null;
   currentAdminId?: string;
+  /** Opens the detail drawer on first render (used by /admin-preview). */
+  initialSelectedUserId?: string;
 } = {}) {
   const [q, setQ] = useState("");
-  const [selected, setSelected] = useState<AdminUserRow | null>(null);
+  const [selected, setSelected] = useState<AdminUserRow | null>(() => {
+    if (!initialSelectedUserId || !initialData) return null;
+    return (
+      initialData.users.find((user) => user.id === initialSelectedUserId) ??
+      null
+    );
+  });
   const [banReason, setBanReason] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);

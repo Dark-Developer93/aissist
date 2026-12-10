@@ -1,7 +1,5 @@
-import { notFound, redirect } from "next/navigation";
-
 import { AdminShell } from "@/components/admin/AdminShell";
-import { ForbiddenError, UnauthorizedError } from "@/lib/auth-errors";
+import { handleAdminGateError } from "@/lib/admin/gate";
 import { requireAdmin } from "@/lib/admin/require-admin";
 
 export const dynamic = "force-dynamic";
@@ -14,13 +12,7 @@ export default async function AdminLayout({
   try {
     await requireAdmin();
   } catch (error) {
-    if (error instanceof UnauthorizedError) {
-      redirect("/auth/login?next=/admin");
-    }
-    if (error instanceof ForbiddenError) {
-      notFound();
-    }
-    throw error;
+    handleAdminGateError(error);
   }
 
   return <AdminShell>{children}</AdminShell>;

@@ -19,14 +19,6 @@ import { useTheme } from "next-themes";
 import Logo from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 
-const NAV = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard },
-  { href: "/admin/activity", label: "AI activity", icon: Activity },
-  { href: "/admin/users", label: "Users", icon: Users },
-  { href: "/admin/audit", label: "Audit", icon: ClipboardList },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
-] as const;
-
 function AdminThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const dark = resolvedTheme === "dark";
@@ -45,6 +37,16 @@ function AdminThemeToggle() {
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const base = pathname.startsWith("/admin-preview")
+    ? "/admin-preview"
+    : "/admin";
+  const nav = [
+    { href: base, label: "Overview", icon: LayoutDashboard },
+    { href: `${base}/activity`, label: "AI activity", icon: Activity },
+    { href: `${base}/users`, label: "Users", icon: Users },
+    { href: `${base}/audit`, label: "Audit", icon: ClipboardList },
+    { href: `${base}/settings`, label: "Settings", icon: Settings },
+  ] as const;
 
   return (
     <div className="min-h-screen bg-brand-cream text-brand-ink">
@@ -73,10 +75,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
           className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 pb-2 sm:px-6"
           aria-label="Admin"
         >
-          {NAV.map((item) => {
+          {nav.map((item) => {
             const active =
-              item.href === "/admin"
-                ? pathname === "/admin"
+              item.href === base
+                ? pathname === base
                 : pathname === item.href ||
                   pathname.startsWith(`${item.href}/`);
             return (

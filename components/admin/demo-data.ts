@@ -177,12 +177,66 @@ export const DEMO_USERS = {
       aiCostUsd: "$0.40",
       lastActiveAt: "2026-11-01T08:00:00.000Z",
     },
+    {
+      id: "u4",
+      name: "Jordan Lee",
+      email: "jordan@example.com",
+      role: "admin",
+      emailVerified: true,
+      banned: false,
+      banReason: null,
+      banExpires: null,
+      createdAt: "2026-02-20T00:00:00.000Z",
+      plan: "pro",
+      taskCount: 51,
+      aiRequestCount: 180,
+      aiCostUsd: "$2.20",
+      lastActiveAt: "2026-12-10T08:30:00.000Z",
+    },
   ],
-  total: 3,
+  total: 4,
   limit: 50,
   offset: 0,
 };
 
 export const DEMO_SETTINGS = {
   aiRateLimits: getAdminAiRateLimitDefaults(),
+};
+
+export const DEMO_AUDIT = {
+  entries: [
+    {
+      id: "audit_1",
+      actorEmail: "ada@example.com",
+      action: "set_role",
+      targetEmail: "lin@example.com",
+      metadata: { from: "user", to: "admin" },
+      createdAt: "2026-12-10T11:00:00.000Z",
+    },
+    {
+      id: "audit_2",
+      actorEmail: "ada@example.com",
+      action: "ban",
+      targetEmail: "sam@example.com",
+      metadata: { reason: "Abuse of AI quota", expiresAt: null },
+      createdAt: "2026-12-09T16:40:00.000Z",
+    },
+    {
+      id: "audit_3",
+      actorEmail: "ada@example.com",
+      action: "revoke_sessions",
+      targetEmail: "lin@example.com",
+      metadata: null,
+      createdAt: "2026-12-08T09:12:00.000Z",
+    },
+    {
+      id: "audit_4",
+      actorEmail: "ada@example.com",
+      action: "resend_verification",
+      targetEmail: "sam@example.com",
+      metadata: null,
+      createdAt: "2026-12-07T14:05:00.000Z",
+    },
+  ],
+  total: 4,
 };
