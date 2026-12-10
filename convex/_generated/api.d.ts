@@ -29,6 +29,7 @@ import type * as adapters_convex_user from "../adapters/convex/user.js";
 import type * as adapters_convex_utils from "../adapters/convex/utils.js";
 import type * as adapters_convex_verificationToken from "../adapters/convex/verificationToken.js";
 import type * as aiCalls from "../aiCalls.js";
+import type * as assistant_capture from "../assistant/capture.js";
 import type * as assistant_chat from "../assistant/chat.js";
 import type * as assistant_data from "../assistant/data.js";
 import type * as assistant_embeddings from "../assistant/embeddings.js";
@@ -80,6 +81,7 @@ declare const fullApi: ApiFromModules<{
   "adapters/convex/utils": typeof adapters_convex_utils;
   "adapters/convex/verificationToken": typeof adapters_convex_verificationToken;
   aiCalls: typeof aiCalls;
+  "assistant/capture": typeof assistant_capture;
   "assistant/chat": typeof assistant_chat;
   "assistant/data": typeof assistant_data;
   "assistant/embeddings": typeof assistant_embeddings;

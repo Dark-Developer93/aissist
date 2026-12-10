@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import clsx from "clsx";
 import {
   BookOpenText,
+  Camera,
   MessageSquareText,
   Sparkles,
 } from "lucide-react";
@@ -18,7 +19,7 @@ import {
 import AssistantTabs, { type TabDef } from "./AssistantTabs";
 import type { ChatMessage, ChatMode } from "./types";
 
-// The panels (and the Gemini code behind them) load the first
+// The panels (and the Gemini/recording code behind them) load the first
 // time the sheet opens, so they don't weigh on every logged-in page.
 const panelFallback = () => (
   <p className="px-4 py-6 text-sm text-brand-muted">Loading…</p>
@@ -27,8 +28,12 @@ const ChatPanel = dynamic(() => import("./ChatPanel"), {
   ssr: false,
   loading: panelFallback,
 });
+const CapturePanel = dynamic(() => import("./CapturePanel"), {
+  ssr: false,
+  loading: panelFallback,
+});
 
-type Tab = ChatMode;
+type Tab = "assistant" | "ask" | "capture";
 
 const TABS: TabDef<Tab>[] = [
   {
@@ -40,6 +45,11 @@ const TABS: TabDef<Tab>[] = [
     id: "ask",
     label: "Ask",
     icon: <BookOpenText aria-hidden className="h-3.5 w-3.5" />,
+  },
+  {
+    id: "capture",
+    label: "Capture",
+    icon: <Camera aria-hidden className="h-3.5 w-3.5" />,
   },
 ];
 
@@ -129,12 +139,16 @@ const AssistantLauncher = () => {
               hidden={tab !== id}
               className={clsx("min-h-0 flex-1", tab === id && "flex flex-col")}
             >
-              <ChatPanel
+              {id === "capture" ? (
+                <CapturePanel />
+              ) : (
+                <ChatPanel
                   mode={id}
                   messages={threads[id]}
                   setMessages={setThread(id)}
                   onNavigate={() => setOpen(false)}
                 />
+              )}
             </div>
           ))}
         </SheetContent>
