@@ -1,4 +1,5 @@
 /* eslint-disable import/no-extraneous-dependencies -- vitest is a test-only import */
+/* eslint-disable import/first -- vi.mock must register before importing the module under test */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const notFound = vi.hoisted(() =>
