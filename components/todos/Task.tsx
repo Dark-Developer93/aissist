@@ -1,3 +1,4 @@
+import { ReactNode, useState } from "react";
 import { Calendar, GitBranch, Loader2, Trash2 } from "lucide-react";
 import clsx from "clsx";
 
@@ -5,7 +6,6 @@ import { Doc } from "@/convex/_generated/dataModel";
 import { formatDate, getPriorityLabel } from "@/utils";
 import { Checkbox } from "../ui/checkbox";
 import { Dialog, DialogTrigger } from "../ui/dialog";
-import AddTaskDialog from "../add-tasks/AddTaskDialog";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import ConfirmationDialog from "../confirmation-dialog/ConfirmationDialog";
@@ -18,6 +18,13 @@ interface TodoProps {
   isLoading?: boolean;
   isoverdue?: boolean;
   onConfirm?: () => void;
+  /**
+   * Dialog content shown when the task is opened (e.g. AddTaskDialog). It
+   * is passed in rather than imported to avoid a Task <-> AddTaskDialog
+   * import cycle, and only mounted while open so a long list doesn't run
+   * every dialog's Convex queries up front.
+   */
+  details?: ReactNode;
 }
 function isSubTodo(
   data: Doc<"todos"> | Doc<"subTodos">,
@@ -48,15 +55,17 @@ const Task = ({
   isLoading = false,
   isoverdue = false,
   onConfirm,
+  details,
 }: TodoProps) => {
   const { taskName, dueDate, priority } = data;
+  const [isOpen, setIsOpen] = useState(false);
 
   return (
     <div
       key={data._id}
       className="flex flex-col items-start space-x-2 border-b-2 p-2 border-gray-100 animate-in fade-in"
     >
-      <Dialog>
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <div className="flex gap-2 items-center justify-end w-full">
           <div className="flex gap-2 w-full">
             {isLoading ? (
@@ -76,6 +85,7 @@ const Task = ({
             <DialogTrigger asChild>
               <div className="flex flex-col items-start">
                 <button
+                  type="button"
                   className={clsx(
                     "text-sm font-normal text-left hover:text-primary flex items-center gap-4",
                     isCompleted && "line-through text-foreground/30",
@@ -100,7 +110,7 @@ const Task = ({
               </div>
             </DialogTrigger>
           </div>
-          {!isSubTodo(data) && <AddTaskDialog data={data} />}
+          {isOpen && details}
           <Badge
             className={clsx(
               "text-white hover:text-white",

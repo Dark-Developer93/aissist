@@ -1,11 +1,12 @@
 // import OpenAI from "openai";
 import { v } from "convex/values";
 
-import { api } from "@/convex/_generated/api";
+import { api, internal } from "@/convex/_generated/api";
 import { action } from "@/convex/_generated/server";
-import { embedContentWithRetry, generateContentWithFallback } from "@/convex/lib/gemini";
-
-import { Id } from "@/convex/_generated/dataModel";
+import {
+  embedContentWithRetry,
+  generateContentWithFallback,
+} from "@/convex/lib/gemini";
 
 // const apiKey = process.env.OPEN_AI_KEY;
 // const openai = new OpenAI({ apiKey });
@@ -20,7 +21,7 @@ export const suggestMissingItemsWithAi = action({
     });
     const project = await ctx.runQuery(
       api.queries.projects.getProjectByProjectId,
-      { projectId }
+      { projectId },
     );
     const projectName = project?.name || "";
 
@@ -30,8 +31,6 @@ export const suggestMissingItemsWithAi = action({
       prompt,
       JSON.stringify({ todos, projectName }),
     ]);
-
-    console.log({ messageContent });
 
     if (messageContent) {
       const parseAIResponse = (content: string) => {
@@ -48,7 +47,12 @@ export const suggestMissingItemsWithAi = action({
       };
 
       const items = parseAIResponse(messageContent);
-      const AI_LABEL_ID = "jx721pm26fd43f6h237f88v3j170eyb1";
+      const aiLabelId = await ctx.runQuery(
+        internal.queries.labels.getAiLabelId,
+      );
+      if (!aiLabelId) {
+        throw new Error("The system label for AI suggestions is missing");
+      }
 
       for (let i = 0; i < items.length; i++) {
         const { taskName, description, priority } = items[i];
@@ -59,7 +63,7 @@ export const suggestMissingItemsWithAi = action({
           priority,
           dueDate: new Date().getTime(),
           projectId,
-          labelId: AI_LABEL_ID as Id<"labels">,
+          labelId: aiLabelId,
           embedding,
         });
       }
@@ -77,11 +81,11 @@ export const suggestMissingSubItemsWithAi = action({
   handler: async (ctx, { projectId, parentId, taskName, description }) => {
     const todos = await ctx.runQuery(
       api.queries.subTodos.getSubTodosByParentId,
-      { parentId }
+      { parentId },
     );
     const project = await ctx.runQuery(
       api.queries.projects.getProjectByProjectId,
-      { projectId }
+      { projectId },
     );
     const projectName = project?.name || "";
 
@@ -95,8 +99,6 @@ export const suggestMissingSubItemsWithAi = action({
         parentTodo: { taskName, description },
       }),
     ]);
-
-    console.log({ messageContent });
 
     if (messageContent) {
       const parseAIResponse = (content: string) => {
@@ -113,7 +115,12 @@ export const suggestMissingSubItemsWithAi = action({
       };
 
       const items = parseAIResponse(messageContent);
-      const AI_LABEL_ID = "jx721pm26fd43f6h237f88v3j170eyb1";
+      const aiLabelId = await ctx.runQuery(
+        internal.queries.labels.getAiLabelId,
+      );
+      if (!aiLabelId) {
+        throw new Error("The system label for AI suggestions is missing");
+      }
 
       for (let i = 0; i < items.length; i++) {
         const { taskName, description, priority } = items[i];
@@ -125,7 +132,7 @@ export const suggestMissingSubItemsWithAi = action({
           dueDate: new Date().getTime(),
           projectId,
           parentId,
-          labelId: AI_LABEL_ID as Id<"labels">,
+          labelId: aiLabelId,
           embedding,
         });
       }

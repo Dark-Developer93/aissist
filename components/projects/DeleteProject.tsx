@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { useAction } from "convex/react";
 
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import ConfirmationDialog from "@/components/confirmation-dialog/ConfirmationDialog";
 import { api } from "@/convex/_generated/api";
@@ -15,13 +16,21 @@ export default function DeleteProject({
   projectId: Id<"projects">;
 }) {
   const router = useRouter();
+  const { toast } = useToast();
   const deleteProjectAndItsTasks = useAction(
     api.queries.projects.deleteProjectAndItsTasks,
   );
 
   const handleDelete = async () => {
-    await deleteProjectAndItsTasks({ projectId });
-    router.push("/loggedin/projects");
+    try {
+      await deleteProjectAndItsTasks({ projectId });
+      router.push("/loggedin/projects");
+    } catch {
+      toast({
+        title: "Couldn't delete the project. Please try again.",
+        duration: 3000,
+      });
+    }
   };
 
   return (

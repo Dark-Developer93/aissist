@@ -74,7 +74,7 @@ export const createASubTodo = mutation({
       labelId,
       parentId,
       embedding,
-    }
+    },
   ) => {
     try {
       const userId = await handleUserId(ctx);
@@ -124,7 +124,7 @@ export const updateSubTodo = mutation({
       projectId,
       labelId,
       parentId,
-    }
+    },
   ) => {
     try {
       const userId = await handleUserId(ctx);
@@ -162,7 +162,7 @@ export const createSubTodoAndEmbeddings = action({
   },
   handler: async (
     ctx,
-    { taskName, description, priority, dueDate, projectId, labelId, parentId }
+    { taskName, description, priority, dueDate, projectId, labelId, parentId },
   ) => {
     const embedding = await getEmbeddingsWithAI(taskName);
     await ctx.runMutation(api.queries.subTodos.createASubTodo, {
@@ -225,10 +225,9 @@ export const deleteASubTodo = mutation({
     try {
       const userId = await handleUserId(ctx);
       if (userId) {
-        const deletedSubTaskId = await ctx.db.delete(taskId);
-        //query sub todos and map through them and delete
-
-        return deletedSubTaskId;
+        await ctx.db.delete(taskId);
+        // Return the id so callers can tell success (id) from failure (null).
+        return taskId;
       }
 
       return null;

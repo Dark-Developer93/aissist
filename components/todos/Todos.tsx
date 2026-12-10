@@ -4,6 +4,7 @@ import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Doc } from "@/convex/_generated/dataModel";
 import { useToast } from "@/hooks/use-toast";
+import AddTaskDialog from "@/components/add-tasks/AddTaskDialog";
 import Task from "./Task";
 
 interface TodosProps {
@@ -26,8 +27,7 @@ const Todos = ({ items, isoverdue }: TodosProps) => {
       } else {
         await checkATodo({ taskId: task._id });
         toast({
-          title: "✅ Task completed",
-          description: "You're a rockstar",
+          title: "Task completed",
           duration: 3000,
         });
       }
@@ -44,6 +44,7 @@ const Todos = ({ items, isoverdue }: TodosProps) => {
       isoverdue={isoverdue}
       handleOnChange={() => handleOnChangeTodo(task)}
       isLoading={loadingTasks[task._id]}
+      details={<AddTaskDialog data={task} />}
     />
   ));
 };

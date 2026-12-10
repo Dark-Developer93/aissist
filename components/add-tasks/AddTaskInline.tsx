@@ -1,6 +1,6 @@
 "use client";
 
-import { Dispatch, SetStateAction } from "react";
+import { Dispatch, SetStateAction, useEffect } from "react";
 import { CalendarIcon, Inbox, List, Tag, Text } from "lucide-react";
 import { useAction, useQuery } from "convex/react";
 import { useForm } from "react-hook-form";
@@ -30,12 +30,7 @@ import { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/utils/date";
-import {
-  GET_STARTED_PROJECT_ID,
-  GET_STARTED_LABEL_ID,
-  priorityMap,
-  getPriorityLabel,
-} from "@/utils";
+import { priorityMap, getPriorityLabel } from "@/utils";
 import {
   Select,
   SelectContent,
@@ -61,6 +56,16 @@ const getPriorityString = (value: number) => {
   );
 };
 
+// The priority select uses priorityMap keys ("high"); the default value is
+// the numeric string ("2"). Accept both.
+const toPriorityNumber = (value: string) => {
+  if (value in priorityMap) {
+    return priorityMap[value as keyof typeof priorityMap];
+  }
+  const parsed = parseInt(value, 10);
+  return Number.isNaN(parsed) ? priorityMap.medium : parsed;
+};
+
 export default function AddTaskInline({
   setShowAddTask,
   parentTask,
@@ -73,14 +78,14 @@ export default function AddTaskInline({
   const { toast } = useToast();
   const projects = useQuery(api.queries.projects.getProjects) ?? [];
   const labels = useQuery(api.queries.labels.getLabels) ?? [];
+  const defaultProject = useQuery(api.queries.projects.getDefaultProject);
+  const defaultLabel = useQuery(api.queries.labels.getDefaultLabel);
 
-  const labelId = parentTask?.labelId || (GET_STARTED_LABEL_ID as Id<"labels">);
+  const labelId = parentTask?.labelId || defaultLabel?._id || "";
   const priority = parentTask?.priority?.toString() || "2";
   const parentId = parentTask?._id;
   const projectId =
-    myProjectId ||
-    parentTask?.projectId ||
-    (GET_STARTED_PROJECT_ID as Id<"projects">);
+    myProjectId || parentTask?.projectId || defaultProject?._id || "";
 
   const createASubTodoEmbeddings = useAction(
     api.queries.subTodos.createSubTodoAndEmbeddings,
@@ -104,48 +109,52 @@ export default function AddTaskInline({
     defaultValues,
   });
 
-  async function onSubmit(data: z.infer<typeof FormSchema>) {
-    const { taskName, description, priority, dueDate, projectId, labelId } =
-      data;
+  // The default project/label are looked up from Convex, so they may arrive
+  // after the first render. Fill them in unless the user already picked one.
+  useEffect(() => {
+    if (projectId && !form.getValues("projectId")) {
+      form.setValue("projectId", projectId);
+    }
+    if (labelId && !form.getValues("labelId")) {
+      form.setValue("labelId", labelId);
+    }
+  }, [form, projectId, labelId]);
 
-    if (projectId) {
+  async function onSubmit(values: z.infer<typeof FormSchema>) {
+    const { taskName, description, dueDate } = values;
+    const selectedPriority = values.priority;
+    const selectedProjectId = values.projectId;
+    const selectedLabelId = values.labelId;
+
+    if (!selectedProjectId || !selectedLabelId) {
+      return;
+    }
+
+    const task = {
+      taskName,
+      description,
+      priority: toPriorityNumber(selectedPriority),
+      dueDate: new Date(formatDate(dueDate)).valueOf(),
+      projectId: selectedProjectId as Id<"projects">,
+      labelId: selectedLabelId as Id<"labels">,
+    };
+
+    try {
       if (parentId) {
-        // subtodo
-        const mutationId = createASubTodoEmbeddings({
-          parentId,
-          taskName,
-          description,
-          priority: parseInt(priority, 10),
-          dueDate: new Date(formatDate(dueDate)).valueOf(),
-          projectId: projectId as Id<"projects">,
-          labelId: labelId as Id<"labels">,
-        });
-
-        if (mutationId !== undefined) {
-          toast({
-            title: "🔥 Created a task!",
-            duration: 3000,
-          });
-          form.reset({ ...defaultValues });
-        }
+        await createASubTodoEmbeddings({ ...task, parentId });
       } else {
-        const mutationId = createTodoEmbeddings({
-          taskName,
-          description,
-          priority: parseInt(priority, 10),
-          dueDate: new Date(formatDate(dueDate)).valueOf(),
-          projectId: projectId as Id<"projects">,
-          labelId: labelId as Id<"labels">,
-        });
-
-        if (mutationId !== undefined) {
-          toast({
-            title: "🦄 Created a task!",
-            duration: 3000,
-          });
-          form.reset({ ...defaultValues });
-        }
+        await createTodoEmbeddings(task);
       }
+      toast({
+        title: parentId ? "Sub-task added" : "Task added",
+        duration: 3000,
+      });
+      form.reset({ ...defaultValues });
+    } catch {
+      toast({
+        title: "Couldn't add the task. Please try again.",
+        duration: 3000,
+      });
     }
   }
   return (
@@ -237,7 +246,7 @@ export default function AddTaskInline({
                 <FormItem>
                   <Select
                     onValueChange={field.onChange}
-                    defaultValue={getPriorityString(parseInt(priority))}
+                    defaultValue={getPriorityString(parseInt(priority, 10))}
                   >
                     <FormControl>
                       <SelectTrigger className="gap-2">
@@ -263,10 +272,7 @@ export default function AddTaskInline({
               name="labelId"
               render={({ field }) => (
                 <FormItem>
-                  <Select
-                    onValueChange={field.onChange}
-                    defaultValue={labelId || field.value}
-                  >
+                  <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger className="gap-2">
                         <Tag className="h-4 w-4 text-primary" />
@@ -274,8 +280,8 @@ export default function AddTaskInline({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {labels.map((label: Doc<"labels">, idx: number) => (
-                        <SelectItem key={idx} value={label._id}>
+                      {labels.map((label: Doc<"labels">) => (
+                        <SelectItem key={label._id} value={label._id}>
                           {label?.name}
                         </SelectItem>
                       ))}
@@ -294,10 +300,7 @@ export default function AddTaskInline({
                 name="projectId"
                 render={({ field }) => (
                   <FormItem>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={projectId || field.value}
-                    >
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <Inbox className="h-4 w-4 text-primary" />
@@ -305,13 +308,11 @@ export default function AddTaskInline({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {projects.map(
-                          (project: Doc<"projects">, idx: number) => (
-                            <SelectItem key={idx} value={project._id}>
-                              {project?.name}
-                            </SelectItem>
-                          ),
-                        )}
+                        {projects.map((project: Doc<"projects">) => (
+                          <SelectItem key={project._id} value={project._id}>
+                            {project?.name}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
 

@@ -9,6 +9,12 @@ import { buttonVariants } from "@/components/ui/button";
 
 export type CalendarProps = React.ComponentProps<typeof DayPicker>;
 
+// Defined at module level so DayPicker gets stable component types instead
+// of new ones on every render (which remounts the icons).
+const IconLeft = () => <ChevronLeft className="h-4 w-4" />;
+const IconRight = () => <ChevronRight className="h-4 w-4" />;
+const calendarComponents = { IconLeft, IconRight };
+
 function Calendar({
   className,
   classNames,
@@ -53,10 +59,7 @@ function Calendar({
         day_hidden: "invisible",
         ...classNames,
       }}
-      components={{
-        IconLeft: ({ ...props }) => <ChevronLeft className="h-4 w-4" />,
-        IconRight: ({ ...props }) => <ChevronRight className="h-4 w-4" />,
-      }}
+      components={calendarComponents}
       {...props}
     />
   );
