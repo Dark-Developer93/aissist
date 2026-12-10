@@ -90,7 +90,7 @@ const StatCard = ({
     <p
       className={clsx(
         "mt-1 font-display text-2xl font-semibold",
-        tone === "warn" ? "text-red-700" : "text-brand-ink",
+        tone === "warn" ? "text-red-700 dark:text-red-300" : "text-brand-ink",
       )}
     >
       {value}
@@ -100,9 +100,12 @@ const StatCard = ({
 );
 
 const STATUS_STYLES: Record<AiCallStatus, string> = {
-  success: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  rate_limited: "bg-amber-50 text-amber-900 border-amber-200",
-  error: "bg-red-50 text-red-800 border-red-200",
+  success:
+    "bg-emerald-50 text-emerald-800 border-emerald-200 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300",
+  rate_limited:
+    "bg-amber-50 text-amber-900 border-amber-200 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200",
+  error:
+    "bg-red-50 text-red-800 border-red-200 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300",
 };
 const STATUS_LABELS: Record<AiCallStatus, string> = {
   success: "OK",

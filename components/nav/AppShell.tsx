@@ -22,7 +22,7 @@ const AppShell = ({
   contentClassName,
 }: AppShellProps) => {
   return (
-    <div className="grid min-h-screen w-full bg-brand-cream dark:bg-background md:grid-cols-[240px_1fr] lg:grid-cols-[272px_1fr]">
+    <div className="grid min-h-screen w-full bg-brand-cream md:grid-cols-[240px_1fr] lg:grid-cols-[272px_1fr]">
       <Sidebar />
       <div className="flex min-w-0 flex-col">
         <MobileNav navTitle={navTitle} navLink={navLink} />

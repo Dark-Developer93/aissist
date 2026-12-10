@@ -64,7 +64,7 @@ const CaptureReview = ({
                     onChange={(event) =>
                       onChange(task.key, { include: event.target.checked })
                     }
-                    className="h-4 w-4 accent-[#EEA02B]"
+                    className="h-4 w-4 accent-brand-accent"
                     aria-label={`Include task ${index + 1}`}
                   />
                   <label htmlFor={`${base}-title`} className="sr-only">

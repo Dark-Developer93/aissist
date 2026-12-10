@@ -26,14 +26,14 @@ const config = {
       },
       colors: {
         brand: {
-          ink: "#19140F",
-          cream: "#FAF6EE",
-          paper: "#FFFFFF",
-          accent: "#EEA02B",
-          accentDark: "#934D10",
-          accentLight: "#F5B047",
-          muted: "#6B5F57",
-          mutedOnInk: "#BCB3A9",
+          ink: "rgb(var(--brand-ink) / <alpha-value>)",
+          cream: "rgb(var(--brand-cream) / <alpha-value>)",
+          paper: "rgb(var(--brand-paper) / <alpha-value>)",
+          accent: "rgb(var(--brand-accent) / <alpha-value>)",
+          accentDark: "rgb(var(--brand-accent-dark) / <alpha-value>)",
+          accentLight: "rgb(var(--brand-accent-light) / <alpha-value>)",
+          muted: "rgb(var(--brand-muted) / <alpha-value>)",
+          mutedOnInk: "rgb(var(--brand-muted-on-ink) / <alpha-value>)",
         },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -75,8 +75,8 @@ const config = {
         sm: "calc(var(--radius) - 4px)",
       },
       boxShadow: {
-        soft: "0 1px 2px rgba(25, 20, 15, 0.04), 0 8px 24px rgba(25, 20, 15, 0.06)",
-        lift: "0 12px 40px rgba(25, 20, 15, 0.12)",
+        soft: "0 1px 2px rgb(var(--shadow-color) / 0.04), 0 8px 24px rgb(var(--shadow-color) / 0.06)",
+        lift: "0 12px 40px rgb(var(--shadow-color) / 0.12)",
       },
       keyframes: {
         "accordion-down": {
