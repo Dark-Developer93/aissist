@@ -21,8 +21,9 @@ export function AuthCard({
   alternate,
 }: AuthCardProps) {
   return (
-    <div className="w-full max-w-sm rounded-2xl border border-brand-ink/10 bg-brand-paper p-8 shadow-sm">
-      <h1 className="font-display text-2xl font-semibold tracking-tight text-brand-ink">
+    <div className="w-full max-w-sm rounded-2xl border border-brand-ink/10 bg-brand-paper p-8 shadow-soft">
+      <p className="text-eyebrow">AIssist</p>
+      <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight text-brand-ink">
         {title}
       </h1>
       <p className="mt-2 text-sm text-brand-muted">{description}</p>

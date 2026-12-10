@@ -82,19 +82,19 @@ export default function PlanMyDay() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2 justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={run}
           disabled={loading}
-          className="gap-2"
+          className="gap-2 border-brand-ink/15 bg-brand-paper hover:bg-brand-ink/5"
         >
           {loading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
-            <ListOrdered className="h-4 w-4 text-primary" />
+            <ListOrdered className="h-4 w-4 text-brand-accentDark" />
           )}
           Plan my day
         </Button>
@@ -104,6 +104,7 @@ export default function PlanMyDay() {
             variant="ghost"
             size="sm"
             onClick={() => setPlan(null)}
+            className="text-brand-muted hover:text-brand-ink"
           >
             Dismiss
           </Button>
@@ -111,27 +112,29 @@ export default function PlanMyDay() {
       </div>
 
       {plan && plan.items.length > 0 && (
-        <div className="rounded-xl border border-foreground/15 bg-background p-3 space-y-3">
+        <div className="space-y-3 rounded-xl border border-brand-ink/10 bg-brand-paper p-4 shadow-soft">
           <div>
-            <p className="text-sm font-medium">{plan.summary}</p>
+            <p className="font-display text-sm font-semibold text-brand-ink">
+              {plan.summary}
+            </p>
             {plan.aiNote && (
-              <p className="text-xs text-muted-foreground mt-1">
-                {plan.aiNote}
-              </p>
+              <p className="mt-1 text-xs text-brand-muted">{plan.aiNote}</p>
             )}
           </div>
           <ol className="space-y-2">
             {plan.items.map((item, index) => (
               <li
                 key={item.id}
-                className="flex gap-3 text-sm border-b border-foreground/5 pb-2 last:border-0"
+                className="flex gap-3 border-b border-brand-ink/5 pb-2 text-sm last:border-0 last:pb-0"
               >
-                <span className="font-mono text-xs text-muted-foreground w-5 shrink-0 pt-0.5">
+                <span className="w-5 shrink-0 pt-0.5 font-mono text-xs text-brand-muted">
                   {index + 1}.
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium truncate">{item.title}</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="truncate font-medium text-brand-ink">
+                    {item.title}
+                  </p>
+                  <p className="text-xs text-brand-muted">
                     {getPriorityLabel(item.priority)}
                     {item.projectName ? ` · ${item.projectName}` : ""}
                     {" · "}
@@ -145,7 +148,7 @@ export default function PlanMyDay() {
             <Button
               type="button"
               size="sm"
-              className="gap-2"
+              className="gap-2 bg-brand-accent text-brand-ink hover:bg-brand-accentLight"
               onClick={onAccept}
               disabled={accepting}
             >

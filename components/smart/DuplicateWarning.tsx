@@ -26,28 +26,39 @@ export default function DuplicateWarning({
 
   return (
     <div
-      className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 space-y-2"
+      className="space-y-2 rounded-xl border border-brand-accent/50 bg-brand-accent/10 p-3 text-sm text-brand-ink"
       role="alert"
     >
       <div className="flex items-start gap-2">
-        <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-amber-700" />
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-brand-accentDark" />
         <div>
           <p className="font-medium">
             {severity === "likely"
               ? "This looks like a duplicate"
               : "Similar task found"}
           </p>
-          <p className="text-amber-900/80">
+          <p className="text-brand-muted">
             “{top.title}” ({Math.round(top.score * 100)}% similar)
             {matches.length > 1 ? ` · +${matches.length - 1} more` : ""}
           </p>
         </div>
       </div>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={onDismiss}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onDismiss}
+          className="border-brand-ink/15"
+        >
           Cancel
         </Button>
-        <Button type="button" size="sm" onClick={onAddAnyway}>
+        <Button
+          type="button"
+          size="sm"
+          onClick={onAddAnyway}
+          className="bg-brand-ink text-brand-cream hover:bg-brand-ink/90"
+        >
           Add anyway
         </Button>
       </div>

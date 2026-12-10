@@ -20,7 +20,7 @@ export default async function LoggedInLayout({
   const session = await auth();
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex min-h-screen flex-col bg-brand-cream text-brand-ink">
       <Provider session={session}>
         {children}
         <AssistantLauncher />

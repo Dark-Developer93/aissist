@@ -1,19 +1,13 @@
 import Link from "next/link";
-
-import { CheckCircle2, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import Logo from "@/components/brand/Logo";
 import UserProfile from "@/components/user-profile/UserProfile";
 import SearchForm from "@/components/nav/SearchForm";
 import PrimaryNavList from "@/components/nav/PrimaryNavList";
+import ProjectsNavLink from "@/components/nav/ProjectsNavLink";
 
 const MobileNav = ({
   navTitle = "",
@@ -23,63 +17,56 @@ const MobileNav = ({
   navLink?: string;
 }) => {
   return (
-    <div className="flex flex-col">
-      <header className="flex h-14 items-center gap-4 border-b bg-muted/40 px-4 lg:h-[60px] lg:px-6">
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon"
-              className="shrink-0 md:hidden"
-            >
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Toggle navigation menu</span>
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="left" className="flex flex-col">
-            <nav className="grid gap-2 text-lg font-medium">
-              <UserProfile />
-              <PrimaryNavList
-                linkClassName="mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 hover:text-foreground"
-                iconClassName="h-5 w-5"
-              />
-            </nav>
-            <div className="mt-auto">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Upgrade to Pro</CardTitle>
-                  <CardDescription>
-                    Unlock all features and get unlimited access to our support
-                    team.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Button size="sm" className="w-full">
-                    Upgrade
-                  </Button>
-                </CardContent>
-              </Card>
-            </div>
-          </SheetContent>
-        </Sheet>
-        <div className="flex items-center md:justify-between w-full gap-1 md:gap-2 py-2">
-          <div className="lg:flex-1">
-            <Link href={navLink}>
-              <p className="text-sm font-semibold text-foreground/70 w-24">
-                {navTitle}
-              </p>
-            </Link>
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-brand-ink/10 bg-brand-cream/95 px-4 backdrop-blur lg:h-16 lg:px-6">
+      <Sheet>
+        <SheetTrigger asChild>
+          <Button
+            variant="outline"
+            size="icon"
+            className="shrink-0 border-brand-ink/15 bg-brand-paper md:hidden"
+            aria-label="Open navigation menu"
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+        </SheetTrigger>
+        <SheetContent
+          side="left"
+          className="flex w-[min(100%,20rem)] flex-col gap-0 border-brand-ink/10 bg-brand-paper p-0"
+        >
+          <div className="flex h-14 items-center border-b border-brand-ink/10 px-4">
+            <Logo />
           </div>
-          <div className="w-full flex-1">
-            <SearchForm />
+          <nav
+            className="grid flex-1 gap-0.5 overflow-y-auto px-3 py-4 text-sm"
+            aria-label="Primary"
+          >
+            <p className="mb-2 px-3 text-eyebrow">Workspace</p>
+            <PrimaryNavList closeOnNavigate />
+            <ProjectsNavLink closeOnNavigate />
+          </nav>
+          <div className="border-t border-brand-ink/10 p-4">
+            <UserProfile />
           </div>
-          <span className="flex items-center justify-center">
-            <CheckCircle2 className="h-6 w-6 text-primary" />
-            <span className="ml-2 text-2xl font-bold">AIssist</span>
-          </span>
+        </SheetContent>
+      </Sheet>
+
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        {navTitle ? (
+          <Link
+            href={navLink}
+            className="hidden max-w-[8rem] truncate font-display text-sm font-semibold text-brand-ink sm:block md:max-w-none"
+          >
+            {navTitle}
+          </Link>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <SearchForm />
         </div>
-      </header>
-    </div>
+        <Link href="/loggedin" className="hidden shrink-0 sm:flex md:hidden">
+          <Logo className="text-lg" />
+        </Link>
+      </div>
+    </header>
   );
 };
 

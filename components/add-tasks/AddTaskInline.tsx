@@ -391,7 +391,7 @@ export default function AddTaskInline({
                       >
                         <Sparkles
                           className={cn(
-                            "h-4 w-4 text-primary",
+                            "h-4 w-4 text-brand-accentDark",
                             parsing && "animate-pulse",
                           )}
                         />
@@ -448,7 +448,7 @@ export default function AddTaskInline({
               <FormItem>
                 <FormControl>
                   <div className="flex items-start gap-2">
-                    <Text className="h-4 w-4 text-primary" />
+                    <Text className="h-4 w-4 text-brand-accentDark" />
                     <Textarea
                       id="description"
                       placeholder="Description"
@@ -472,13 +472,15 @@ export default function AddTaskInline({
                         <Button
                           variant="outline"
                           className={cn(
-                            "flex gap-2 pl-3 font-normal",
-                            !field.value && "text-muted-foreground",
+                            "flex gap-2 border-brand-ink/15 bg-brand-paper pl-3 font-normal hover:bg-brand-ink/5",
+                            !field.value && "text-brand-muted",
                           )}
                         >
-                          <CalendarIcon className="h-4 w-4 text-primary" />
+                          <CalendarIcon className="h-4 w-4 text-brand-accentDark" />
                           {field.value ? (
-                            formatDueDateTime(field.value)
+                            <span className="font-mono text-sm text-brand-ink">
+                              {formatDueDateTime(field.value)}
+                            </span>
                           ) : (
                             <span>Pick a date</span>
                           )}
@@ -515,7 +517,7 @@ export default function AddTaskInline({
                   >
                     <FormControl>
                       <SelectTrigger className="gap-2">
-                        <List className="h-4 w-4 text-primary" />
+                        <List className="h-4 w-4 text-brand-accentDark" />
                         <SelectValue placeholder="Select a Priority" />
                       </SelectTrigger>
                     </FormControl>
@@ -540,7 +542,7 @@ export default function AddTaskInline({
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger className="gap-2">
-                        <Tag className="h-4 w-4 text-primary" />
+                        <Tag className="h-4 w-4 text-brand-accentDark" />
                         <SelectValue placeholder="Select a Label" />
                       </SelectTrigger>
                     </FormControl>
@@ -568,7 +570,7 @@ export default function AddTaskInline({
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
-                          <Inbox className="h-4 w-4 text-primary" />
+                          <Inbox className="h-4 w-4 text-brand-accentDark" />
                           <SelectValue placeholder="Select a Project" />
                         </SelectTrigger>
                       </FormControl>

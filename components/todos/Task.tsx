@@ -6,7 +6,6 @@ import { Doc } from "@/convex/_generated/dataModel";
 import { formatDueDateTime, getPriorityLabel, hasLocalTime } from "@/utils";
 import { Checkbox } from "../ui/checkbox";
 import { Dialog, DialogTrigger } from "../ui/dialog";
-import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import ConfirmationDialog from "../confirmation-dialog/ConfirmationDialog";
 
@@ -32,18 +31,18 @@ function isSubTodo(
   return "parentId" in data;
 }
 
-const getPriorityColor = (priority: number) => {
+const getPriorityStyles = (priority: number) => {
   switch (priority) {
     case 4:
-      return "bg-destructive hover:bg-destructive/80";
+      return "bg-red-500/10 text-red-700";
     case 3:
-      return "bg-destructive/80 hover:bg-destructive/60";
+      return "bg-orange-500/10 text-orange-800";
     case 2:
-      return "bg-primary hover:bg-primary/80";
+      return "bg-brand-ink/5 text-brand-ink";
     case 1:
-      return "bg-muted-foreground hover:bg-muted-foreground/80";
+      return "bg-brand-ink/5 text-brand-muted";
     default:
-      return "bg-primary hover:bg-primary/80";
+      return "bg-brand-ink/5 text-brand-ink";
   }
 };
 
@@ -64,69 +63,93 @@ const Task = ({
     <div
       key={data._id}
       id={`task-${data._id}`}
-      className="flex flex-col items-start space-x-2 border-b-2 p-2 border-gray-100 animate-in fade-in scroll-mt-24 rounded-md target:bg-brand-accent/10 target:ring-2 target:ring-brand-accent"
+      className="group flex flex-col scroll-mt-24 border-b border-brand-ink/5 px-1 py-3 transition-colors animate-in fade-in target:rounded-lg target:bg-brand-accent/10 target:ring-2 target:ring-brand-accent hover:bg-brand-ink/[0.02] sm:px-2"
     >
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <div className="flex gap-2 items-center justify-end w-full">
-          <div className="flex gap-2 w-full">
+        <div className="flex w-full items-start gap-2.5 sm:gap-3">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
             {isLoading ? (
-              <Loader2 className="w-5 h-5 animate-spin text-primary" />
+              <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-brand-accentDark" />
             ) : (
               <Checkbox
-                id="todo"
+                id={`todo-${data._id}`}
                 className={clsx(
-                  "w-5 h-5 rounded-xl",
+                  "mt-0.5 h-4 w-4 rounded-[4px] border-brand-ink/25",
                   isCompleted &&
-                    "data-[state=checked]:bg-gray-300 border-gray-300",
+                    "border-brand-ink/20 data-[state=checked]:bg-brand-ink/10 data-[state=checked]:text-brand-ink/60",
                 )}
                 checked={isCompleted}
                 onCheckedChange={handleOnChange}
+                aria-label={
+                  isCompleted
+                    ? `Mark "${taskName}" as incomplete`
+                    : `Mark "${taskName}" as complete`
+                }
               />
             )}
             <DialogTrigger asChild>
-              <div className="flex flex-col items-start">
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
                 <button
                   type="button"
                   className={clsx(
-                    "text-sm font-normal text-left hover:text-primary flex items-center gap-4",
-                    isCompleted && "line-through text-foreground/30",
+                    "w-full text-left text-sm text-brand-ink transition-colors hover:text-brand-accentDark",
+                    isCompleted && "text-brand-ink/35 line-through",
                   )}
                 >
                   {taskName.charAt(0).toUpperCase() + taskName.slice(1)}
                 </button>
                 {(showDetails || (hasLocalTime(dueDate) && !isoverdue)) && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-3">
                     {showDetails && (
-                      <div className="flex items-center justify-center gap-1">
-                        <GitBranch className="w-3 h-3 text-foreground/70" />
-                        <p className="text-xs text-foreground/70" />
+                      <div className="flex items-center gap-1">
+                        <GitBranch
+                          className="h-3 w-3 text-brand-muted"
+                          aria-hidden
+                        />
                       </div>
                     )}
-                    <div className="flex items-center justify-center gap-1">
-                      <Calendar className="w-3 h-3 text-primary" />
-                      <p className="text-xs text-primary">
+                    <div className="flex items-center gap-1">
+                      <Calendar
+                        className="h-3 w-3 text-brand-accentDark"
+                        aria-hidden
+                      />
+                      <p className="font-mono text-[11px] text-brand-muted">
                         {formatDueDateTime(dueDate)}
                       </p>
                     </div>
+                  </div>
+                )}
+                {isoverdue && (
+                  <div className="flex items-center gap-1">
+                    <Calendar className="h-3 w-3 text-red-600" aria-hidden />
+                    <p className="font-mono text-[11px] text-red-700">
+                      {formatDueDateTime(dueDate)}
+                    </p>
                   </div>
                 )}
               </div>
             </DialogTrigger>
           </div>
           {isOpen && details}
-          <Badge
+          <span
             className={clsx(
-              "text-white hover:text-white",
-              getPriorityColor(priority),
+              "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium capitalize sm:text-[11px]",
+              getPriorityStyles(priority),
             )}
           >
             {getPriorityLabel(priority)}
-          </Badge>
+          </span>
           {isSubTodo(data) && (
             <ConfirmationDialog
               triggerButton={
-                <Button type="submit" variant="ghost" className="group">
-                  <Trash2 className="w-4 h-4 group-hover:text-red-600 transition-colors" />
+                <Button
+                  type="submit"
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 shrink-0"
+                >
+                  <Trash2 className="h-4 w-4 text-brand-muted transition-colors group-hover:text-red-600" />
+                  <span className="sr-only">Delete sub-task</span>
                 </Button>
               }
               title="Are you absolutely sure?"
@@ -136,12 +159,6 @@ const Task = ({
           )}
         </div>
       </Dialog>
-      {isoverdue && (
-        <div className="flex items-center justify-center p-2 gap-2">
-          <Calendar className="w-3 h-3 text-primary" />
-          <p className="text-xs text-primary">{formatDueDateTime(dueDate)}</p>
-        </div>
-      )}
     </div>
   );
 };

@@ -8,15 +8,17 @@ const AddTaskButton = ({
   title: string;
 }) => {
   return (
-    <button type="button" className="pl-2 flex mt-2 flex-1" onClick={onClick}>
-      <div className="flex flex-col items-center justify-center gap-1 text-center">
-        <div className="flex items-center gap-2 justify-center">
-          <Plus className="h-4 w-4 text-primary hover:bg-primary hover:rounded-xl hover:text-white" />
-          <h3 className="text-base font-light tracking-tight text-foreground/70 hover:text-primary">
-            {title}
-          </h3>
-        </div>
-      </div>
+    <button
+      type="button"
+      className="group flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-brand-ink/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
+      onClick={onClick}
+    >
+      <span className="flex h-6 w-6 items-center justify-center rounded-md bg-brand-accent/20 text-brand-accentDark transition-colors group-hover:bg-brand-accent group-hover:text-brand-ink">
+        <Plus className="h-4 w-4" aria-hidden />
+      </span>
+      <span className="text-sm font-medium text-brand-muted transition-colors group-hover:text-brand-ink">
+        {title}
+      </span>
     </button>
   );
 };

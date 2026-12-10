@@ -39,21 +39,31 @@ export default function MetaSuggestions({
   }
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-lg border border-dashed border-foreground/20 bg-muted/40 px-3 py-2 text-sm">
-      <div className="flex items-start gap-2 flex-1 min-w-0">
-        <Sparkles className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-        <p className="text-foreground/80 truncate">
+    <div className="flex flex-col gap-2 rounded-lg border border-dashed border-brand-accent/40 bg-brand-accent/5 px-3 py-2 text-sm sm:flex-row sm:items-center">
+      <div className="flex min-w-0 flex-1 items-start gap-2">
+        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-brand-accentDark" />
+        <p className="truncate text-brand-muted">
           Suggested from similar tasks:{" "}
-          <span className="font-medium text-foreground">
-            {bits.join(" · ")}
-          </span>
+          <span className="font-medium text-brand-ink">{bits.join(" · ")}</span>
         </p>
       </div>
-      <div className="flex gap-2 self-end sm:self-auto shrink-0">
-        <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
+      <div className="flex shrink-0 gap-2 self-end sm:self-auto">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onDismiss}
+          className="text-brand-muted"
+        >
           Dismiss
         </Button>
-        <Button type="button" size="sm" variant="outline" onClick={onApply}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={onApply}
+          className="border-brand-ink/15"
+        >
           Apply
         </Button>
       </div>

@@ -1,23 +1,38 @@
-import { Card, CardContent } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
 
 interface LoadingProps {
   title?: string;
   description?: string;
 }
+
 const Loading = ({
-  title = "Loading Your Tasks",
-  description = "Please wait while we fetch your personalized to-do list...",
+  title = "Loading your tasks",
+  description = "Fetching your list…",
 }: LoadingProps) => {
   return (
-    <div className="flex-1 p-4 md:p-6 flex items-center justify-center">
-      <Card className="w-full max-w-md">
-        <CardContent className="pt-6 px-6 pb-8 flex flex-col items-center space-y-4">
-          <Loader2 className="h-12 w-12 text-primary animate-spin" />
-          <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
-          <p className="text-center text-muted-foreground">{description}</p>
-        </CardContent>
-      </Card>
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex flex-1 flex-col items-center justify-center gap-4 py-16"
+    >
+      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-ink/5 text-brand-accentDark">
+        <Loader2 className="h-6 w-6 animate-spin" aria-hidden />
+      </div>
+      <div className="space-y-1 text-center">
+        <h2 className="font-display text-lg font-semibold text-brand-ink">
+          {title}
+        </h2>
+        <p className="text-sm text-brand-muted">{description}</p>
+      </div>
+      <div className="mt-4 w-full max-w-sm space-y-2" aria-hidden>
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            className="h-12 animate-pulse rounded-lg bg-brand-ink/5"
+            style={{ animationDelay: `${i * 100}ms` }}
+          />
+        ))}
+      </div>
     </div>
   );
 };

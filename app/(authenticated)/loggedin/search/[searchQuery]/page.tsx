@@ -1,5 +1,4 @@
-import MobileNav from "@/components/nav/MobileNav";
-import Sidebar from "@/components/nav/Sidebar";
+import AppShell from "@/components/nav/AppShell";
 import SearchResults from "@/components/search/SearchResults";
 
 /** Route params arrive URL-encoded ("buy%20milk"); decode them safely. */
@@ -21,15 +20,9 @@ const SearchPage = ({ params }: { params: { searchQuery: string } }) => {
   const searchQuery = decodeSearchParam(params.searchQuery);
 
   return (
-    <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
-      <Sidebar />
-      <div className="flex flex-col">
-        <MobileNav />
-        <main className="flex flex-1 flex-col gap-4 p-4 lg:px-8">
-          <SearchResults searchQuery={searchQuery} />
-        </main>
-      </div>
-    </div>
+    <AppShell navTitle="Search" navLink="/loggedin">
+      <SearchResults searchQuery={searchQuery} />
+    </AppShell>
   );
 };
 
