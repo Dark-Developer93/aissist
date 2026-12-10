@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { useAction } from "convex/react";
 
 import Todos from "@/components/todos/Todos";
+import { PageHeader } from "@/components/ui/page-header";
 import { api } from "@/convex/_generated/api";
 import { Doc } from "@/convex/_generated/dataModel";
 
@@ -50,29 +51,41 @@ const SearchResults = ({ searchQuery }: { searchQuery: string }) => {
   const openResults = searchResults.filter((item) => !item.isCompleted);
 
   return (
-    <div className="xl:px-40">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold md:text-2xl">
-          Search results for <span>&ldquo;{searchQuery}&rdquo;</span>
-        </h1>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Search"
+        title={
+          <>
+            Results for{" "}
+            <span className="text-brand-accentDark">
+              &ldquo;{searchQuery}&rdquo;
+            </span>
+          </>
+        }
+      />
 
-      <div className="flex flex-col gap-1 py-4">
+      <div className="surface-paper px-3 sm:px-4">
         {status === "loading" && (
-          <div className="flex items-center gap-2 text-sm text-foreground/70">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
-            Searching your tasks
+          <div className="flex items-center gap-2 px-1 py-8 text-sm text-brand-muted">
+            <Loader2
+              className="h-5 w-5 animate-spin text-brand-accentDark"
+              aria-hidden
+            />
+            Searching your tasks…
           </div>
         )}
         {status === "error" && (
-          <p className="text-sm text-destructive">
+          <p className="px-1 py-8 text-sm text-destructive" role="alert">
             Search is unavailable right now. Please try again in a moment.
           </p>
         )}
         {status === "done" && openResults.length === 0 && (
-          <p className="text-sm text-foreground/70">
-            No open tasks match this search.
-          </p>
+          <div className="flex flex-col items-center gap-2 px-1 py-10 text-center">
+            <Search className="h-5 w-5 text-brand-muted" aria-hidden />
+            <p className="text-sm text-brand-muted">
+              No open tasks match this search.
+            </p>
+          </div>
         )}
         {status === "done" && openResults.length > 0 && (
           <Todos items={openResults} />

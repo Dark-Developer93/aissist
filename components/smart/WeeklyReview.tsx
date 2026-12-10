@@ -6,6 +6,7 @@ import { useAction } from "convex/react";
 
 import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/hooks/use-toast";
 import { formatDueDateTime } from "@/utils";
 
@@ -54,39 +55,38 @@ export default function WeeklyReview() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-semibold md:text-2xl">Weekly review</h1>
-          <p className="text-sm text-muted-foreground">
-            What got done, what slipped, and ideas for next week.
-          </p>
-        </div>
-        <Button
-          type="button"
-          onClick={run}
-          disabled={loading}
-          className="gap-2"
-        >
-          {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4" />
-          )}
-          {review ? "Refresh" : "Generate review"}
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="Reflect"
+        title="Weekly review"
+        description="What got done, what slipped, and ideas for next week."
+        actions={
+          <Button
+            type="button"
+            onClick={run}
+            disabled={loading}
+            className="gap-2 bg-brand-ink text-brand-cream hover:bg-brand-ink/90"
+          >
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+            {review ? "Refresh" : "Generate review"}
+          </Button>
+        }
+      />
 
       {!review && !loading && (
-        <p className="rounded-xl border border-dashed border-foreground/20 p-6 text-sm text-muted-foreground">
+        <p className="rounded-xl border border-dashed border-brand-ink/15 bg-brand-paper/60 p-6 text-sm text-brand-muted">
           Generate a review of the last 7 days. Stats are computed from your
           tasks; the narrative uses Gemini (rate-limited).
         </p>
       )}
 
       {review && (
-        <div className="space-y-4">
-          <p className="text-xs text-muted-foreground">{review.range}</p>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="space-y-4 animate-fade-up">
+          <p className="font-mono text-xs text-brand-muted">{review.range}</p>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {[
               ["Done", review.stats.completedCount],
               ["Slipped", review.stats.slippedCount],
@@ -95,39 +95,45 @@ export default function WeeklyReview() {
             ].map(([label, value]) => (
               <div
                 key={label as string}
-                className="rounded-xl border border-foreground/10 p-3"
+                className="rounded-xl border border-brand-ink/10 bg-brand-paper p-3 shadow-soft"
               >
-                <p className="text-[11px] text-muted-foreground">{label}</p>
-                <p className="text-2xl font-semibold">{value}</p>
+                <p className="text-eyebrow !tracking-[0.15em]">{label}</p>
+                <p className="mt-1 font-display text-2xl font-semibold text-brand-ink">
+                  {value}
+                </p>
               </div>
             ))}
           </div>
 
-          <div className="rounded-xl border border-foreground/10 p-4 space-y-2">
-            <h2 className="text-sm font-semibold">Summary</h2>
-            <p className="text-sm text-foreground/90 leading-relaxed">
+          <div className="space-y-2 rounded-xl border border-brand-ink/10 bg-brand-paper p-4 shadow-soft">
+            <h2 className="font-display text-sm font-semibold text-brand-ink">
+              Summary
+            </h2>
+            <p className="text-sm leading-relaxed text-brand-ink/90">
               {review.narrative}
             </p>
             {review.stats.completionRate != null && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-brand-muted">
                 Completion vs slipped:{" "}
                 {Math.round(review.stats.completionRate * 100)}%
               </p>
             )}
           </div>
 
-          <div className="grid md:grid-cols-2 gap-4">
-            <section className="rounded-xl border border-foreground/10 p-4">
-              <h2 className="text-sm font-semibold mb-2">Completed</h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            <section className="rounded-xl border border-brand-ink/10 bg-brand-paper p-4 shadow-soft">
+              <h2 className="mb-2 font-display text-sm font-semibold text-brand-ink">
+                Completed
+              </h2>
               {review.completed.length === 0 ? (
-                <p className="text-sm text-muted-foreground">None this week.</p>
+                <p className="text-sm text-brand-muted">None this week.</p>
               ) : (
                 <ul className="space-y-1.5 text-sm">
                   {review.completed.map((task) => (
-                    <li key={task.id} className="truncate">
+                    <li key={task.id} className="truncate text-brand-ink">
                       {task.title}
                       {task.projectName ? (
-                        <span className="text-muted-foreground">
+                        <span className="text-brand-muted">
                           {" "}
                           · {task.projectName}
                         </span>
@@ -137,18 +143,20 @@ export default function WeeklyReview() {
                 </ul>
               )}
             </section>
-            <section className="rounded-xl border border-foreground/10 p-4">
-              <h2 className="text-sm font-semibold mb-2">Slipped</h2>
+            <section className="rounded-xl border border-brand-ink/10 bg-brand-paper p-4 shadow-soft">
+              <h2 className="mb-2 font-display text-sm font-semibold text-brand-ink">
+                Slipped
+              </h2>
               {review.slipped.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm text-brand-muted">
                   Nothing overdue. Nice.
                 </p>
               ) : (
                 <ul className="space-y-1.5 text-sm">
                   {review.slipped.map((task) => (
-                    <li key={task.id} className="truncate">
+                    <li key={task.id} className="truncate text-brand-ink">
                       {task.title}
-                      <span className="text-muted-foreground">
+                      <span className="text-brand-muted">
                         {" "}
                         · due {formatDueDateTime(task.dueDate)}
                       </span>
@@ -159,9 +167,11 @@ export default function WeeklyReview() {
             </section>
           </div>
 
-          <section className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-            <h2 className="text-sm font-semibold mb-2">Next week</h2>
-            <ul className="list-disc pl-5 space-y-1 text-sm">
+          <section className="rounded-xl border border-brand-accent/40 bg-brand-accent/10 p-4">
+            <h2 className="mb-2 font-display text-sm font-semibold text-brand-ink">
+              Next week
+            </h2>
+            <ul className="list-disc space-y-1 pl-5 text-sm text-brand-ink/90">
               {review.suggestions.map((tip) => (
                 <li key={tip}>{tip}</li>
               ))}

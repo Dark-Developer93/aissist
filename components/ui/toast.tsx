@@ -30,7 +30,7 @@ const toastVariants = cva(
     variants: {
       variant: {
         default:
-          "border bg-background text-foreground md:max-w-[220px] border-primary/40 border-solid py-4 flex",
+          "flex border border-brand-ink/10 border-solid bg-brand-paper py-4 text-brand-ink shadow-soft md:max-w-[240px]",
         destructive:
           "destructive group border-destructive bg-destructive text-destructive-foreground",
       },

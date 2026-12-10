@@ -25,60 +25,74 @@ const UserProfile = async () => {
     <DropdownMenu>
       <DropdownMenuTrigger asChild className="hover:cursor-pointer">
         <Button
-          variant="secondary"
-          className="flex items-center justify-start gap-1 lg:gap-2 m-0 p-0 lg:px-3 lg:w-full bg-transparent hover:bg-transparent"
+          variant="ghost"
+          className="flex h-auto w-full items-center justify-start gap-2 rounded-lg px-2 py-2 text-left hover:bg-brand-ink/5"
         >
-          {imageUrl && (
+          {imageUrl ? (
             <Image
               src={imageUrl}
               alt={`${name}'s profile picture`}
-              width={24}
-              height={24}
-              className="rounded-full"
+              width={32}
+              height={32}
+              className="rounded-full ring-1 ring-brand-ink/10"
             />
+          ) : (
+            <span
+              aria-hidden
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-ink font-display text-xs font-semibold text-brand-accent"
+            >
+              {(name || email || "A").charAt(0).toUpperCase()}
+            </span>
           )}
-          <p className="truncate text-center text-gray-500 hover:text-primary">
-            {email}
-          </p>
+          <span className="min-w-0 flex-1">
+            {name ? (
+              <span className="block truncate text-sm font-medium text-brand-ink">
+                {name}
+              </span>
+            ) : null}
+            <span className="block truncate text-xs text-brand-muted">
+              {email}
+            </span>
+          </span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-56">
-        <DropdownMenuLabel>My Account</DropdownMenuLabel>
+      <DropdownMenuContent
+        className="w-56 border-brand-ink/10"
+        align="start"
+        sideOffset={8}
+      >
+        <DropdownMenuLabel className="font-display text-brand-ink">
+          My Account
+        </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="lg:w-full px-28 flex items-center justify-center group">
-          <span className="flex items-center gap-8">
-            <Settings className="h-4 w-4 text-foreground group-hover:text-primary transition-colors" />
-            <Link
-              href="/settings"
-              className="hover:text-primary hover:bg-transparent"
-            >
-              Settings
-            </Link>
-          </span>
+        <DropdownMenuItem asChild>
+          <Link
+            href="/settings"
+            className="flex cursor-pointer items-center gap-2"
+          >
+            <Settings className="h-4 w-4 text-brand-muted" />
+            Settings
+          </Link>
         </DropdownMenuItem>
-
-        <DropdownMenuItem className="lg:w-full px-28 flex items-center justify-center group">
-          <span className="flex items-center gap-8">
-            <LifeBuoy className="h-4 w-4 text-foreground group-hover:text-primary transition-colors" />
-            <Link
-              href="/support"
-              className="hover:text-primary hover:bg-transparent"
-            >
-              Support
-            </Link>
-          </span>
+        <DropdownMenuItem asChild>
+          <Link
+            href="/support"
+            className="flex cursor-pointer items-center gap-2"
+          >
+            <LifeBuoy className="h-4 w-4 text-brand-muted" />
+            Support
+          </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="lg:w-full px-28 flex items-center justify-center group">
-          <form action={signOutAction} className="flex items-center">
-            <LogOut className="h-4 w-4 text-foreground group-hover:text-primary transition-colors" />
-            <Button
+        <DropdownMenuItem asChild>
+          <form action={signOutAction} className="w-full">
+            <button
               type="submit"
-              variant="ghost"
-              className="hover:text-primary hover:bg-transparent"
+              className="flex w-full items-center gap-2 px-2 py-1.5 text-sm"
             >
+              <LogOut className="h-4 w-4 text-brand-muted" />
               Logout
-            </Button>
+            </button>
           </form>
         </DropdownMenuItem>
       </DropdownMenuContent>

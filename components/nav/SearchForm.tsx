@@ -20,14 +20,18 @@ const SearchForm = () => {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="relative">
-      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+    <form onSubmit={handleSubmit} className="relative max-w-md">
+      <Search
+        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted"
+        aria-hidden
+      />
       <Input
         type="search"
-        placeholder="Search tasks..."
+        placeholder="Search tasks…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        className="w-full appearance-none bg-background pl-8 shadow-none md:w-2/3 lg:w-1/3"
+        aria-label="Search tasks"
+        className="h-10 w-full rounded-full border-brand-ink/10 bg-brand-paper pl-9 shadow-none placeholder:text-brand-muted/80 focus-visible:ring-brand-accent"
       />
     </form>
   );

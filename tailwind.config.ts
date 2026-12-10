@@ -73,6 +73,10 @@ const config = {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },
+      boxShadow: {
+        soft: "0 1px 2px rgba(25, 20, 15, 0.04), 0 8px 24px rgba(25, 20, 15, 0.06)",
+        lift: "0 12px 40px rgba(25, 20, 15, 0.12)",
+      },
       keyframes: {
         "accordion-down": {
           from: { height: "0" },
@@ -82,10 +86,15 @@ const config = {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
+        "fade-up": {
+          from: { opacity: "0", transform: "translateY(6px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        "fade-up": "fade-up 0.35s ease-out both",
       },
     },
   },

@@ -9,6 +9,7 @@ import AddTaskWrapper from "@/components/add-tasks/AddTaskWrapper";
 import CompletedTodos from "@/components/todos/CompletedTodos";
 import SuggestMissingTasks from "@/components/add-tasks/SuggestMissingTasks";
 import DeleteProject from "@/components/projects/DeleteProject";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default function ProjectTodos({
   projectId,
@@ -42,22 +43,37 @@ export default function ProjectTodos({
   }
 
   return (
-    <div className="xl:px-40">
-      <div className="flex items-center justify-between flex-wrap gap-2 lg:gap-0">
-        <h1 className="text-lg font-semibold md:text-2xl">{project?.name}</h1>
-        <div className="flex gap-6 lg:gap-12 items-center">
-          <SuggestMissingTasks projectId={projectId} />
-          <DeleteProject projectId={projectId} />
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Project"
+        title={project?.name ?? "Project"}
+        actions={
+          <>
+            <SuggestMissingTasks projectId={projectId} />
+            <DeleteProject projectId={projectId} />
+          </>
+        }
+      />
+      <div className="surface-paper px-3 sm:px-4">
+        {inCompleteTodosByProject.length === 0 ? (
+          <p className="px-1 py-8 text-center text-sm text-brand-muted">
+            No open tasks in this project.
+          </p>
+        ) : (
+          <Todos items={inCompleteTodosByProject} />
+        )}
+        <div className="border-t border-brand-ink/5 py-2">
+          <AddTaskWrapper projectId={projectId} />
+        </div>
+        {completedTodosByProject.length > 0 ? (
+          <div className="border-t border-brand-ink/5">
+            <Todos items={completedTodosByProject} />
+          </div>
+        ) : null}
+        <div className="pb-3 pt-1">
+          <CompletedTodos totalTodos={completedTodosByProject.length} />
         </div>
       </div>
-      <div className="flex flex-col gap-1 py-4">
-        <Todos items={inCompleteTodosByProject} />
-      </div>
-      <AddTaskWrapper />
-      <div className="flex flex-col gap-1 py-4">
-        <Todos items={completedTodosByProject} />
-      </div>
-      <CompletedTodos totalTodos={completedTodosByProject.length} />
     </div>
   );
 }

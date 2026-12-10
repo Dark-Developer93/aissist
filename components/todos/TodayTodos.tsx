@@ -7,6 +7,7 @@ import { api } from "@/convex/_generated/api";
 import AddTaskWrapper from "@/components/add-tasks/AddTaskWrapper";
 import PlanMyDay from "@/components/smart/PlanMyDay";
 import Todos from "@/components/todos/Todos";
+import { PageHeader } from "@/components/ui/page-header";
 import { formatDate } from "@/utils";
 import Loading from "@/components/loading/Loading";
 
@@ -23,28 +24,44 @@ const TodayTodos = () => {
     return <Loading />;
   }
   return (
-    <div className="xl:px-40">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold md:text-2xl">Today</h1>
-      </div>
-      <div className="py-2">
-        <PlanMyDay />
-      </div>
-      <div className="flex flex-col gap-1 py-4">
-        <p className="font-bold flex text-sm">Overdue</p>
-        <Todos items={overdueTodos} />
-      </div>
-      <AddTaskWrapper />
-      <div className="flex flex-col gap-1 py-4">
-        <p className="font-bold flex text-sm items-center border-b-2 p-2 border-gray-100">
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Focus"
+        title="Today"
+        description={`${formatDate(new Date())} · ${formatDate(new Date(), "weekday")}`}
+      />
+      <PlanMyDay />
+      {overdueTodos.length > 0 ? (
+        <section className="space-y-2">
+          <h2 className="font-display text-sm font-semibold text-red-700">
+            Overdue
+          </h2>
+          <div className="surface-paper px-3 sm:px-4">
+            <Todos items={overdueTodos} />
+          </div>
+        </section>
+      ) : null}
+      <section className="space-y-2">
+        <p className="flex items-center gap-1 font-display text-sm font-semibold text-brand-ink">
           {formatDate(new Date())}
-          <Dot />
+          <Dot className="h-4 w-4 text-brand-muted" aria-hidden />
           Today
-          <Dot />
+          <Dot className="h-4 w-4 text-brand-muted" aria-hidden />
           {formatDate(new Date(), "weekday")}
         </p>
-        <Todos items={todayTodos} />
-      </div>
+        <div className="surface-paper px-3 sm:px-4">
+          {todayTodos.length === 0 ? (
+            <p className="px-1 py-8 text-center text-sm text-brand-muted">
+              Nothing scheduled for today yet. Plan your day or add a task.
+            </p>
+          ) : (
+            <Todos items={todayTodos} />
+          )}
+          <div className="border-t border-brand-ink/5 py-2">
+            <AddTaskWrapper />
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

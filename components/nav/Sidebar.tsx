@@ -1,47 +1,47 @@
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import UserProfile from "../user-profile/UserProfile";
+import Link from "next/link";
+import { Sparkles } from "lucide-react";
+
+import Logo from "@/components/brand/Logo";
+import UserProfile from "@/components/user-profile/UserProfile";
 import PrimaryNavList from "./PrimaryNavList";
+import ProjectsNavLink from "./ProjectsNavLink";
 
 const Sidebar = () => {
   return (
-    <div className="hidden border-r bg-muted/40 md:block">
-      <div className="flex h-full max-h-screen flex-col gap-2">
-        <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
-          <UserProfile />
+    <aside className="hidden border-r border-brand-ink/10 bg-brand-paper md:block">
+      <div className="flex h-full max-h-screen flex-col">
+        <div className="flex h-16 items-center border-b border-brand-ink/10 px-5 lg:px-6">
+          <Link href="/loggedin" className="flex items-center">
+            <Logo />
+          </Link>
         </div>
-        <div className="flex-1">
-          <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
-            <PrimaryNavList
-              linkClassName="flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary"
-              iconClassName="h-4 w-4"
-            />
+        <div className="flex-1 overflow-y-auto px-3 py-4 lg:px-4">
+          <p className="mb-2 px-3 text-eyebrow">Workspace</p>
+          <nav className="grid gap-0.5 text-sm" aria-label="Primary">
+            <PrimaryNavList />
+            <ProjectsNavLink />
           </nav>
         </div>
-        <div className="mt-auto p-4">
-          <Card x-chunk="dashboard-02-chunk-0">
-            <CardHeader className="p-2 pt-0 md:p-4">
-              <CardTitle>Upgrade to Pro</CardTitle>
-              <CardDescription>
-                Unlock all features and get unlimited access to our support
-                team.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-2 pt-0 md:p-4 md:pt-0">
-              <Button size="sm" className="w-full">
-                Upgrade
-              </Button>
-            </CardContent>
-          </Card>
+        <div className="space-y-3 border-t border-brand-ink/10 p-4">
+          <div className="rounded-xl border border-brand-ink/10 bg-brand-cream/80 p-3">
+            <div className="flex items-center gap-2 text-brand-accentDark">
+              <Sparkles className="h-4 w-4" aria-hidden />
+              <p className="font-display text-sm font-semibold text-brand-ink">
+                Ask AI
+              </p>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-brand-muted">
+              Press{" "}
+              <kbd className="rounded border border-brand-ink/15 bg-brand-paper px-1 font-mono text-[10px]">
+                ⌘J
+              </kbd>{" "}
+              to propose changes — nothing saves until you confirm.
+            </p>
+          </div>
+          <UserProfile />
         </div>
       </div>
-    </div>
+    </aside>
   );
 };
 

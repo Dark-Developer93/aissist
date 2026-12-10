@@ -14,13 +14,17 @@ export default function AuthLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className="flex min-h-screen flex-col bg-brand-cream">
-      <header className="flex h-16 items-center px-4 lg:px-6">
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-brand-cream">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-brand-ink/[0.04] to-transparent"
+      />
+      <header className="relative z-10 flex h-16 items-center px-4 lg:px-6">
         <Link href="/" className="flex items-center">
           <Logo />
         </Link>
       </header>
-      <main className="flex flex-1 items-center justify-center px-4 py-10">
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 py-10">
         {children}
       </main>
     </div>

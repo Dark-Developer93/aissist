@@ -190,7 +190,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
           ) : (
             <button
               type="button"
-              className="w-full text-left capitalize hover:text-primary"
+              className="w-full text-left capitalize hover:text-brand-accentDark"
               onClick={() => toggleEdit("taskName")}
             >
               {editedData.taskName}
@@ -210,7 +210,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
             ) : (
               <button
                 type="button"
-                className="my-2 block w-full text-left capitalize hover:text-primary"
+                className="my-2 block w-full text-left capitalize hover:text-brand-accentDark"
                 onClick={() => toggleEdit("description")}
               >
                 {editedData.description || "Add a description"}
@@ -218,7 +218,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
             )}
             <div className="flex items-center gap-1 mt-12 border-b-2 border-gray-100 pb-2 flex-wrap sm:justify-between lg:gap-0 ">
               <div className="flex gap-1">
-                {/* <ChevronDown className="w-5 h-5 text-primary" /> */}
+                {/* <ChevronDown className="w-5 h-5 text-brand-accentDark" /> */}
                 <p className="font-bold flex text-sm text-gray-900">
                   Sub-tasks
                 </p>
@@ -288,10 +288,10 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
           ) : (
             <button
               type="button"
-              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-primary"
+              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-brand-accentDark"
               onClick={() => toggleEdit("project")}
             >
-              <Hash className="w-4 h-4 text-primary capitalize" />
+              <Hash className="w-4 h-4 text-brand-accentDark capitalize" />
               <p className="text-sm">{project?.name}</p>
             </button>
           )}
@@ -364,10 +364,10 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
           ) : (
             <button
               type="button"
-              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-primary"
+              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-brand-accentDark"
               onClick={() => toggleEdit("dueDate")}
             >
-              <CalendarIcon className="w-4 h-4 text-primary capitalize" />
+              <CalendarIcon className="w-4 h-4 text-brand-accentDark capitalize" />
               <p className="text-sm">{formatDueDateTime(editedData.dueDate)}</p>
             </button>
           )}
@@ -395,10 +395,10 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
           ) : (
             <button
               type="button"
-              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-primary"
+              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-brand-accentDark"
               onClick={() => toggleEdit("priority")}
             >
-              <Flag className="w-4 h-4 text-primary capitalize" />
+              <Flag className="w-4 h-4 text-brand-accentDark capitalize" />
               <p className="text-sm">{getPriorityLabel(data.priority)}</p>
             </button>
           )}
@@ -426,10 +426,10 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
           ) : (
             <button
               type="button"
-              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-primary"
+              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-brand-accentDark"
               onClick={() => toggleEdit("label")}
             >
-              <Tag className="w-4 h-4 text-primary capitalize" />
+              <Tag className="w-4 h-4 text-brand-accentDark capitalize" />
               <p className="text-sm">{label?.name}</p>
             </button>
           )}
@@ -438,7 +438,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
           <Button
             variant="outline"
             onClick={handleSave}
-            className="hover:text-primary"
+            className="hover:text-brand-accentDark"
           >
             Save Changes
           </Button>

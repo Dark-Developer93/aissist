@@ -3,6 +3,7 @@
 import { useQuery } from "convex/react";
 
 import { api } from "@/convex/_generated/api";
+import { PageHeader } from "@/components/ui/page-header";
 import CompletedTodos from "./CompletedTodos";
 import Todos from "./Todos";
 import Loading from "../loading/Loading";
@@ -25,18 +26,38 @@ const TodoList = () => {
   }
 
   return (
-    <div className="xl:px-40">
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold md:text-2xl">Inbox</h1>
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Tasks"
+        title="Inbox"
+        description={
+          inCompleteTodos.length === 0
+            ? "Nothing waiting — capture the next thing on your mind."
+            : `${inCompleteTodos.length} open · ${totalTodos} done`
+        }
+      />
+      <div className="surface-paper px-3 py-1 sm:px-4">
+        {inCompleteTodos.length === 0 ? (
+          <p className="px-1 py-8 text-center text-sm text-brand-muted">
+            Your inbox is clear. Add a task below to get started.
+          </p>
+        ) : (
+          <div className="flex flex-col">
+            <Todos items={inCompleteTodos} />
+          </div>
+        )}
+        <div className="border-t border-brand-ink/5 py-2">
+          <AddTaskWrapper />
+        </div>
+        {completedTodos.length > 0 ? (
+          <div className="flex flex-col border-t border-brand-ink/5">
+            <Todos items={completedTodos} />
+          </div>
+        ) : null}
+        <div className="pb-3 pt-1">
+          <CompletedTodos totalTodos={totalTodos} />
+        </div>
       </div>
-      <div className="flex flex-col gap-1 py-4">
-        <Todos items={inCompleteTodos} />
-      </div>
-      <AddTaskWrapper />
-      <div className="flex flex-col gap-1 py-4">
-        <Todos items={completedTodos} />
-      </div>
-      <CompletedTodos totalTodos={totalTodos} />
     </div>
   );
 };

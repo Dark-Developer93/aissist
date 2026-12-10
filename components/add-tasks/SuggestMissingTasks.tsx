@@ -181,11 +181,12 @@ export default function SuggestMissingTasks({
         type="button"
         disabled={isLoadingSuggestMissingTasks || isSaving}
         onClick={isSubTask ? handleMissingSubTasks : handleMissingTasks}
+        className="border-brand-ink/15 bg-brand-paper text-brand-accentDark hover:bg-brand-accent/10 hover:text-brand-accentDark"
       >
         {isLoadingSuggestMissingTasks ? (
           <div className="flex gap-2">
             Suggesting tasks
-            <Loader2 className="h-5 w-5 text-primary animate-spin" />
+            <Loader2 className="h-5 w-5 animate-spin text-brand-accentDark" />
           </div>
         ) : (
           `Suggest missing ${isSubTask ? "sub-tasks" : "tasks"}`
@@ -193,8 +194,8 @@ export default function SuggestMissingTasks({
       </Button>
 
       {drafts && (
-        <div className="rounded-lg border border-border bg-background p-3 space-y-3">
-          <p className="text-sm text-muted-foreground">
+        <div className="space-y-3 rounded-xl border border-brand-ink/10 bg-brand-paper p-3 shadow-soft">
+          <p className="text-sm text-brand-muted">
             Review the suggestions below. Nothing is saved until you confirm.
           </p>
           <ul className="space-y-2" aria-label="Suggested tasks">
@@ -213,13 +214,15 @@ export default function SuggestMissingTasks({
                       ),
                     )
                   }
-                  className="mt-1 h-4 w-4"
+                  className="mt-1 h-4 w-4 rounded-[4px] border-brand-ink/25"
                   aria-label={`Include suggestion ${index + 1}`}
                 />
                 <label htmlFor={`suggest-${draft.key}`} className="min-w-0">
-                  <span className="font-medium">{draft.taskName}</span>
+                  <span className="font-medium text-brand-ink">
+                    {draft.taskName}
+                  </span>
                   {draft.description ? (
-                    <span className="mt-0.5 block text-muted-foreground">
+                    <span className="mt-0.5 block text-brand-muted">
                       {draft.description}
                     </span>
                   ) : null}
@@ -233,6 +236,7 @@ export default function SuggestMissingTasks({
               variant="ghost"
               disabled={isSaving}
               onClick={() => setDrafts(null)}
+              className="text-brand-muted"
             >
               Discard
             </Button>
@@ -240,6 +244,7 @@ export default function SuggestMissingTasks({
               type="button"
               disabled={isSaving || selected.length === 0 || !defaultLabel}
               onClick={handleConfirm}
+              className="bg-brand-ink text-brand-cream hover:bg-brand-ink/90"
             >
               {isSaving && (
                 <Loader2 aria-hidden className="mr-2 h-4 w-4 animate-spin" />
