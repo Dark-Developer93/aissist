@@ -6,6 +6,7 @@ import { api } from "../_generated/api";
 import { Doc } from "../_generated/dataModel";
 import { handleUserId } from "../auth";
 import { trackedEmbed } from "../lib/aiTracking";
+import { sortByPlanOrder } from "../lib/smart/planOrder";
 
 export const get = query({
   args: {},
@@ -96,15 +97,18 @@ export const todayTodos = query({
       const todayStart = getStartOfDay();
       const todayEnd = getEndOfDay();
 
-      return await ctx.db
+      const todos = await ctx.db
         .query("todos")
         .filter((q) => q.eq(q.field("userId"), userId))
-        .filter(
-          (q) =>
-            q.gte(q.field("dueDate"), todayStart.valueOf()) &&
-            q.lte(todayEnd.valueOf(), q.field("dueDate")),
+        .filter((q) =>
+          q.and(
+            q.gte(q.field("dueDate"), todayStart),
+            q.lte(q.field("dueDate"), todayEnd),
+          ),
         )
         .collect();
+      // Planned tasks first (planOrder), otherwise dueDate / insertion order.
+      return sortByPlanOrder(todos);
     }
     return [];
   },

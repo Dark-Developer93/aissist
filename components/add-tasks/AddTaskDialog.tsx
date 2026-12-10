@@ -8,8 +8,6 @@ import {
   Tag,
   Trash2,
 } from "lucide-react";
-import { format } from "date-fns";
-
 import { Doc, Id } from "@/convex/_generated/dataModel";
 import {
   DialogContent,
@@ -32,7 +30,14 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useToast } from "@/hooks/use-toast";
 import Task from "@/components/todos/Task";
-import { getPriorityLabel, priorityMap } from "@/utils";
+import {
+  combineLocalDateAndTime,
+  formatDueDateTime,
+  getPriorityLabel,
+  hasLocalTime,
+  priorityMap,
+  toTimeInputValue,
+} from "@/utils";
 import AddTaskWrapper from "./AddTaskWrapper";
 import SuggestMissingTasks from "./SuggestMissingTasks";
 import ConfirmationDialog from "../confirmation-dialog/ConfirmationDialog";
@@ -294,17 +299,68 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
         <div className="grid gap-2 p-4 border-b-2 w-full edit-area">
           <Label className="flex items-start">Due date</Label>
           {isEditing.dueDate ? (
-            <Calendar
-              mode="single"
-              selected={new Date(editedData.dueDate)}
-              onSelect={(date) =>
-                setEditedData({
-                  ...editedData,
-                  dueDate: date?.getTime() || Date.now(),
-                })
-              }
-              className="rounded-md border"
-            />
+            <div className="space-y-2">
+              <Calendar
+                mode="single"
+                selected={new Date(editedData.dueDate)}
+                onSelect={(date) => {
+                  if (!date) return;
+                  const prev = new Date(editedData.dueDate);
+                  const next = new Date(date);
+                  next.setHours(
+                    prev.getHours(),
+                    prev.getMinutes(),
+                    prev.getSeconds(),
+                    0,
+                  );
+                  setEditedData({
+                    ...editedData,
+                    dueDate: next.getTime(),
+                  });
+                }}
+                className="rounded-md border"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  type="time"
+                  aria-label="Due time"
+                  className="w-auto"
+                  value={
+                    hasLocalTime(editedData.dueDate)
+                      ? toTimeInputValue(editedData.dueDate)
+                      : ""
+                  }
+                  onChange={(event) => {
+                    const { value } = event.target;
+                    setEditedData({
+                      ...editedData,
+                      dueDate: combineLocalDateAndTime(
+                        editedData.dueDate,
+                        value || null,
+                      ),
+                    });
+                  }}
+                />
+                {hasLocalTime(editedData.dueDate) && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      setEditedData({
+                        ...editedData,
+                        dueDate: combineLocalDateAndTime(
+                          editedData.dueDate,
+                          null,
+                        ),
+                      })
+                    }
+                  >
+                    Clear time
+                  </Button>
+                )}
+              </div>
+            </div>
           ) : (
             <button
               type="button"
@@ -312,9 +368,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
               onClick={() => toggleEdit("dueDate")}
             >
               <CalendarIcon className="w-4 h-4 text-primary capitalize" />
-              <p className="text-sm">
-                {format(editedData.dueDate, "MMM dd yyyy")}
-              </p>
+              <p className="text-sm">{formatDueDateTime(editedData.dueDate)}</p>
             </button>
           )}
         </div>

@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { format } from "date-fns";
 import { Loader2, RefreshCw } from "lucide-react";
 import { useAction } from "convex/react";
 
 import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { formatDueDateTime } from "@/utils";
 
 interface ReviewResult {
   range: string;
@@ -150,7 +150,7 @@ export default function WeeklyReview() {
                       {task.title}
                       <span className="text-muted-foreground">
                         {" "}
-                        · due {format(new Date(task.dueDate), "MMM d")}
+                        · due {formatDueDateTime(task.dueDate)}
                       </span>
                     </li>
                   ))}

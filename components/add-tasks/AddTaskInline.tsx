@@ -6,7 +6,6 @@ import { useAction, useQuery } from "convex/react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { format } from "date-fns";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -29,7 +28,7 @@ import {
 import { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
 import { cn } from "@/lib/utils";
-import { formatDate } from "@/utils/date";
+import { formatDate, formatDueDateTime } from "@/utils/date";
 import { priorityMap, getPriorityLabel } from "@/utils";
 import DuplicateWarning from "@/components/smart/DuplicateWarning";
 import MetaSuggestions from "@/components/smart/MetaSuggestions";
@@ -479,7 +478,7 @@ export default function AddTaskInline({
                         >
                           <CalendarIcon className="h-4 w-4 text-primary" />
                           {field.value ? (
-                            format(field.value, "PPP")
+                            formatDueDateTime(field.value)
                           ) : (
                             <span>Pick a date</span>
                           )}

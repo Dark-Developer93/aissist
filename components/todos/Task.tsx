@@ -3,7 +3,7 @@ import { Calendar, GitBranch, Loader2, Trash2 } from "lucide-react";
 import clsx from "clsx";
 
 import { Doc } from "@/convex/_generated/dataModel";
-import { formatDate, getPriorityLabel } from "@/utils";
+import { formatDueDateTime, getPriorityLabel, hasLocalTime } from "@/utils";
 import { Checkbox } from "../ui/checkbox";
 import { Dialog, DialogTrigger } from "../ui/dialog";
 import { Badge } from "../ui/badge";
@@ -94,16 +94,18 @@ const Task = ({
                 >
                   {taskName.charAt(0).toUpperCase() + taskName.slice(1)}
                 </button>
-                {showDetails && (
+                {(showDetails || (hasLocalTime(dueDate) && !isoverdue)) && (
                   <div className="flex gap-2">
-                    <div className="flex items-center justify-center gap-1">
-                      <GitBranch className="w-3 h-3 text-foreground/70" />
-                      <p className="text-xs text-foreground/70" />
-                    </div>
+                    {showDetails && (
+                      <div className="flex items-center justify-center gap-1">
+                        <GitBranch className="w-3 h-3 text-foreground/70" />
+                        <p className="text-xs text-foreground/70" />
+                      </div>
+                    )}
                     <div className="flex items-center justify-center gap-1">
                       <Calendar className="w-3 h-3 text-primary" />
                       <p className="text-xs text-primary">
-                        {formatDate(dueDate)}
+                        {formatDueDateTime(dueDate)}
                       </p>
                     </div>
                   </div>
@@ -137,7 +139,7 @@ const Task = ({
       {isoverdue && (
         <div className="flex items-center justify-center p-2 gap-2">
           <Calendar className="w-3 h-3 text-primary" />
-          <p className="text-xs text-primary">{formatDate(dueDate)}</p>
+          <p className="text-xs text-primary">{formatDueDateTime(dueDate)}</p>
         </div>
       )}
     </div>

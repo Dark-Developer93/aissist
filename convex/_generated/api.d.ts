@@ -54,6 +54,7 @@ import type * as lib_rateLimit from "../lib/rateLimit.js";
 import type * as lib_smart_duplicates from "../lib/smart/duplicates.js";
 import type * as lib_smart_parseQuickAdd from "../lib/smart/parseQuickAdd.js";
 import type * as lib_smart_planDay from "../lib/smart/planDay.js";
+import type * as lib_smart_planOrder from "../lib/smart/planOrder.js";
 import type * as lib_smart_suggestMeta from "../lib/smart/suggestMeta.js";
 import type * as lib_smart_weeklyReview from "../lib/smart/weeklyReview.js";
 import type * as lib_systemData from "../lib/systemData.js";
@@ -119,6 +120,7 @@ declare const fullApi: ApiFromModules<{
   "lib/smart/duplicates": typeof lib_smart_duplicates;
   "lib/smart/parseQuickAdd": typeof lib_smart_parseQuickAdd;
   "lib/smart/planDay": typeof lib_smart_planDay;
+  "lib/smart/planOrder": typeof lib_smart_planOrder;
   "lib/smart/suggestMeta": typeof lib_smart_suggestMeta;
   "lib/smart/weeklyReview": typeof lib_smart_weeklyReview;
   "lib/systemData": typeof lib_systemData;

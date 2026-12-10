@@ -141,16 +141,19 @@ export const propose = action({
 });
 
 /**
- * Accepts a day plan: sets each listed open task's due date to today
- * (local midnight) so they show up in the Today view. Ownership checked
- * per task.
+ * Accepts a day plan: writes `planOrder` in the accepted sequence (clearing
+ * any previous plan), moves tasks onto today when needed, and re-checks
+ * ownership per task.
  */
 export const accept = mutation({
   args: {
     taskIds: v.array(v.string()),
     tzOffsetMinutes: v.number(),
   },
-  handler: async (ctx, { taskIds, tzOffsetMinutes }): Promise<{ updated: number }> => {
+  handler: async (
+    ctx,
+    { taskIds, tzOffsetMinutes },
+  ): Promise<{ updated: number }> => {
     const userId = await handleUserId(ctx);
     if (!userId) {
       throw new Error("You need to be signed in");
@@ -158,16 +161,37 @@ export const accept = mutation({
     if (!isValidTzOffset(tzOffsetMinutes)) {
       throw new Error("Invalid timezone offset");
     }
-    const { start } = dayBounds(Date.now(), tzOffsetMinutes);
+    const { start, end } = dayBounds(Date.now(), tzOffsetMinutes);
+
+    // Re-planning overwrites: clear any prior planOrder for this user.
+    const previouslyPlanned = await ctx.db
+      .query("todos")
+      .filter((q) => q.eq(q.field("userId"), userId))
+      .collect();
+    for (const todo of previouslyPlanned) {
+      if (todo.planOrder !== undefined) {
+        // eslint-disable-next-line no-await-in-loop
+        await ctx.db.patch(todo._id, { planOrder: undefined });
+      }
+    }
+
     let updated = 0;
-    for (const raw of taskIds.slice(0, 20)) {
-      const id = ctx.db.normalizeId("todos", raw);
+    const ordered = taskIds.slice(0, 20);
+    for (let index = 0; index < ordered.length; index += 1) {
+      const id = ctx.db.normalizeId("todos", ordered[index]);
       if (!id) continue;
       // eslint-disable-next-line no-await-in-loop
       const doc = await ctx.db.get(id);
       if (!doc || !isOwnedBy(doc, userId) || doc.isCompleted) continue;
+      const patch: { planOrder: number; dueDate?: number } = {
+        planOrder: index,
+      };
+      // Keep an existing today due (including time); otherwise move to today.
+      if (doc.dueDate < start || doc.dueDate >= end) {
+        patch.dueDate = start;
+      }
       // eslint-disable-next-line no-await-in-loop
-      await ctx.db.patch(id, { dueDate: start });
+      await ctx.db.patch(id, patch);
       updated += 1;
     }
     return { updated };

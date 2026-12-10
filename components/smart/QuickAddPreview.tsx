@@ -1,9 +1,7 @@
 "use client";
 
-import { format } from "date-fns";
-
 import { Button } from "@/components/ui/button";
-import { getPriorityLabel } from "@/utils";
+import { formatDueDateTime, getPriorityLabel } from "@/utils";
 
 export interface QuickAddPreviewData {
   title: string;
@@ -46,11 +44,7 @@ export default function QuickAddPreview({
       <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm text-foreground/80">
         <div>
           <dt className="text-[11px] text-muted-foreground">Due</dt>
-          <dd>
-            {data.dueDate
-              ? format(new Date(data.dueDate), "MMM d, yyyy · h:mm a")
-              : "Not set"}
-          </dd>
+          <dd>{data.dueDate ? formatDueDateTime(data.dueDate) : "Not set"}</dd>
         </div>
         <div>
           <dt className="text-[11px] text-muted-foreground">Priority</dt>
