@@ -12,6 +12,18 @@ import { Id } from "@/convex/_generated/dataModel";
 const apiKey = process.env.GEMINI_API_KEY as string;
 const genAI = new GoogleGenerativeAI(apiKey);
 
+// gemini-1.5-flash was retired by Google; gemini-3.8-flash is the current
+// GA Flash model (see PR description for the model ids verified against
+// Google's docs).
+const GENERATION_MODEL = "gemini-3.8-flash";
+
+// embedding-001 was retired by Google; gemini-embedding-001 is the current
+// replacement. It defaults to 3072-dimensional output, but supports
+// `outputDimensionality` to match this app's existing 1536-dimension
+// Convex vector indexes (see convex/schema.ts).
+const EMBEDDING_MODEL = "gemini-embedding-001";
+const EMBEDDING_DIMENSIONS = 1536;
+
 export const suggestMissingItemsWithAi = action({
   args: {
     projectId: v.id("projects"),
@@ -26,7 +38,7 @@ export const suggestMissingItemsWithAi = action({
     );
     const projectName = project?.name || "";
 
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: GENERATION_MODEL });
 
     const prompt = `I'm a project manager and I need help identifying missing to-do items. I have a list of existing tasks in JSON format, containing objects with 'taskName' and 'description' properties. I also have a good understanding of the project scope. Can you help me identify 5 additional to-do items for the project with projectName that are not yet included in this list? Please provide these missing items in a separate JSON array with the key 'todos' containing objects with 'taskName', 'description' and 'priority' (1 is low, and 4 is the highest it's of type number)properties. Ensure there are no duplicates between the existing list and the new suggestions.`;
 
@@ -91,7 +103,7 @@ export const suggestMissingSubItemsWithAi = action({
     );
     const projectName = project?.name || "";
 
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: GENERATION_MODEL });
 
     const prompt = `I'm a project manager and I need help identifying missing sub tasks for a parent todo. I have a list of existing sub tasks in JSON format, containing objects with 'taskName' and 'description' properties. I also have a good understanding of the project scope. Can you help me identify 5 additional sub tasks that are not yet included in this list? Please provide these missing items in a separate JSON array with the key 'todos' containing objects with 'taskName' and 'description' and priority (1 is low, and 4 is the highest it's of type number) for each sub task properties. Ensure there are no duplicates between the existing list and the new suggestions.`;
 
@@ -148,13 +160,32 @@ export const getEmbeddingsWithAI = async (searchText: string) => {
     throw new Error("Gemini API Key is not defined");
   }
 
-  const model = genAI.getGenerativeModel({ model: "embedding-001" });
-  const result = await model.embedContent(searchText);
+  const model = genAI.getGenerativeModel({ model: EMBEDDING_MODEL });
+  // Not typed directly as EmbedContentRequest: that type predates the
+  // `outputDimensionality` field, but the Gemini API itself accepts it and
+  // the SDK forwards whatever is passed through untouched.
+  const embedContentRequest = {
+    content: { role: "user", parts: [{ text: searchText }] },
+    outputDimensionality: EMBEDDING_DIMENSIONS,
+  };
+  const result = await model.embedContent(embedContentRequest);
   const embedding = result.embedding;
 
+  // Unlike the default 3072-dim output, gemini-embedding-001 does not
+  // auto-normalize truncated output dimensions, so it must be done here
+  // for cosine-similarity vector search to behave correctly.
+  // https://ai.google.dev/gemini-api/docs/embeddings
+  const norm = Math.sqrt(
+    embedding.values.reduce((sum, value) => sum + value * value, 0)
+  );
+  const normalizedValues =
+    norm === 0
+      ? embedding.values
+      : embedding.values.map((value) => value / norm);
+
   console.log(
-    `Embedding of ${searchText}: , ${embedding.values.length} dimensions`
+    `Embedding of ${searchText}: , ${normalizedValues.length} dimensions`
   );
 
-  return embedding.values;
+  return normalizedValues;
 };
