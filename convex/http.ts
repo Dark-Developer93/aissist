@@ -1,5 +1,7 @@
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
+import { chat } from "./assistant/chat";
+import { preflightResponse } from "./lib/http";
 
 const http = httpRouter();
 
@@ -43,5 +45,16 @@ http.route({
     });
   }),
 });
+
+// AI endpoints (streaming assistant and "Ask your tasks"). Called from
+// the browser with the Convex auth token.
+http.route({ path: "/ai/chat", method: "POST", handler: chat });
+for (const path of ["/ai/chat"]) {
+  http.route({
+    path,
+    method: "OPTIONS",
+    handler: httpAction(async (_ctx, request) => preflightResponse(request)),
+  });
+}
 
 export default http;
