@@ -3,10 +3,9 @@ import { v } from "convex/values";
 
 import { api, internal } from "@/convex/_generated/api";
 import { action } from "@/convex/_generated/server";
-import {
-  embedContentWithRetry,
-  generateContentWithFallback,
-} from "@/convex/lib/gemini";
+import { handleUserId } from "@/convex/auth";
+import { embedContentWithRetry } from "@/convex/lib/gemini";
+import { trackedEmbed, trackedGenerateText } from "@/convex/lib/aiTracking";
 
 // const apiKey = process.env.OPEN_AI_KEY;
 // const openai = new OpenAI({ apiKey });
@@ -16,6 +15,10 @@ export const suggestMissingItemsWithAi = action({
     projectId: v.id("projects"),
   },
   handler: async (ctx, { projectId }) => {
+    const userId = await handleUserId(ctx);
+    if (!userId) {
+      throw new Error("You need to be signed in");
+    }
     const todos = await ctx.runQuery(api.queries.todos.getTodosByProjectId, {
       projectId,
     });
@@ -27,10 +30,11 @@ export const suggestMissingItemsWithAi = action({
 
     const prompt = `I'm a project manager and I need help identifying missing to-do items. I have a list of existing tasks in JSON format, containing objects with 'taskName' and 'description' properties. I also have a good understanding of the project scope. Can you help me identify 5 additional to-do items for the project with projectName that are not yet included in this list? Please provide these missing items in a separate JSON array with the key 'todos' containing objects with 'taskName', 'description' and 'priority' (1 is low, and 4 is the highest it's of type number)properties. Ensure there are no duplicates between the existing list and the new suggestions.`;
 
-    const messageContent = await generateContentWithFallback([
-      prompt,
-      JSON.stringify({ todos, projectName }),
-    ]);
+    const { text: messageContent } = await trackedGenerateText(
+      ctx,
+      { userId, feature: "suggest_tasks" },
+      { contents: [prompt, JSON.stringify({ todos, projectName })] },
+    );
 
     if (messageContent) {
       const parseAIResponse = (content: string) => {
@@ -56,7 +60,11 @@ export const suggestMissingItemsWithAi = action({
 
       for (let i = 0; i < items.length; i++) {
         const { taskName, description, priority } = items[i];
-        const embedding = await getEmbeddingsWithAI(taskName);
+        const embedding = await trackedEmbed(
+          ctx,
+          { userId, feature: "suggest_tasks" },
+          taskName,
+        );
         await ctx.runMutation(api.queries.todos.createATodo, {
           taskName,
           description,
@@ -79,6 +87,10 @@ export const suggestMissingSubItemsWithAi = action({
     description: v.string(),
   },
   handler: async (ctx, { projectId, parentId, taskName, description }) => {
+    const userId = await handleUserId(ctx);
+    if (!userId) {
+      throw new Error("You need to be signed in");
+    }
     const todos = await ctx.runQuery(
       api.queries.subTodos.getSubTodosByParentId,
       { parentId },
@@ -91,14 +103,20 @@ export const suggestMissingSubItemsWithAi = action({
 
     const prompt = `I'm a project manager and I need help identifying missing sub tasks for a parent todo. I have a list of existing sub tasks in JSON format, containing objects with 'taskName' and 'description' properties. I also have a good understanding of the project scope. Can you help me identify 5 additional sub tasks that are not yet included in this list? Please provide these missing items in a separate JSON array with the key 'todos' containing objects with 'taskName' and 'description' and priority (1 is low, and 4 is the highest it's of type number) for each sub task properties. Ensure there are no duplicates between the existing list and the new suggestions.`;
 
-    const messageContent = await generateContentWithFallback([
-      prompt,
-      JSON.stringify({
-        todos,
-        projectName,
-        parentTodo: { taskName, description },
-      }),
-    ]);
+    const { text: messageContent } = await trackedGenerateText(
+      ctx,
+      { userId, feature: "suggest_subtasks" },
+      {
+        contents: [
+          prompt,
+          JSON.stringify({
+            todos,
+            projectName,
+            parentTodo: { taskName, description },
+          }),
+        ],
+      },
+    );
 
     if (messageContent) {
       const parseAIResponse = (content: string) => {
@@ -124,7 +142,11 @@ export const suggestMissingSubItemsWithAi = action({
 
       for (let i = 0; i < items.length; i++) {
         const { taskName, description, priority } = items[i];
-        const embedding = await getEmbeddingsWithAI(taskName);
+        const embedding = await trackedEmbed(
+          ctx,
+          { userId, feature: "suggest_subtasks" },
+          taskName,
+        );
         await ctx.runMutation(api.queries.subTodos.createASubTodo, {
           taskName,
           description,
