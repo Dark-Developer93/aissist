@@ -21,13 +21,12 @@ export function SparkBars({
         {values.map((entry) => (
           <div
             key={entry.date}
-            className="group relative flex min-w-0 flex-1 flex-col items-center justify-end"
+            className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end"
           >
             <div
-              className="w-full rounded-t bg-brand-accent/80 transition-colors group-hover:bg-brand-accentDark"
+              className="w-full rounded-sm bg-brand-accent transition-colors group-hover:bg-brand-accentDark"
               style={{
-                height: `${(entry.value / max) * 100}%`,
-                minHeight: entry.value > 0 ? 2 : 0,
+                height: `${Math.max(entry.value > 0 ? 4 : 0, (entry.value / max) * 100)}%`,
               }}
               title={`${entry.date}: ${formatValue(entry.value)}`}
             />
