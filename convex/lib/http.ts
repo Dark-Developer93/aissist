@@ -5,6 +5,7 @@ import type { AiErrorBody, AiErrorCode } from "./assistant/protocol";
 // be added with the optional AI_ALLOWED_ORIGINS env var (comma separated).
 const DEFAULT_ALLOWED_ORIGINS = [
   /^https:\/\/aissist-sadaqa\.vercel\.app$/,
+  /^https:\/\/aissist\.wemaad\.net$/,
   /^https:\/\/aissist(-[a-z0-9-]+)?-abdullah-sadaqas-projects\.vercel\.app$/,
   /^http:\/\/localhost:\d+$/,
 ];
