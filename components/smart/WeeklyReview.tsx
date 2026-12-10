@@ -156,7 +156,7 @@ export default function WeeklyReview() {
                   {review.slipped.map((task) => (
                     <li key={task.id} className="truncate text-brand-ink">
                       {task.title}
-                      <span className="text-brand-muted">
+                      <span className="font-mono text-[11px] text-brand-muted">
                         {" "}
                         · due {formatDueDateTime(task.dueDate)}
                       </span>

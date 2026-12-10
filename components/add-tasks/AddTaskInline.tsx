@@ -472,13 +472,15 @@ export default function AddTaskInline({
                         <Button
                           variant="outline"
                           className={cn(
-                            "flex gap-2 pl-3 font-normal",
-                            !field.value && "text-muted-foreground",
+                            "flex gap-2 border-brand-ink/15 bg-brand-paper pl-3 font-normal hover:bg-brand-ink/5",
+                            !field.value && "text-brand-muted",
                           )}
                         >
                           <CalendarIcon className="h-4 w-4 text-brand-accentDark" />
                           {field.value ? (
-                            formatDueDateTime(field.value)
+                            <span className="font-mono text-sm text-brand-ink">
+                              {formatDueDateTime(field.value)}
+                            </span>
                           ) : (
                             <span>Pick a date</span>
                           )}

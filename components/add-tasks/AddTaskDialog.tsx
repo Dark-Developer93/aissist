@@ -296,10 +296,10 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
             </button>
           )}
         </div>
-        <div className="grid gap-2 p-4 border-b-2 w-full edit-area">
-          <Label className="flex items-start">Due date</Label>
+        <div className="grid w-full gap-2 border-b border-brand-ink/10 p-4 edit-area">
+          <Label className="flex items-start text-brand-ink">Due date</Label>
           {isEditing.dueDate ? (
-            <div className="space-y-2">
+            <div className="space-y-3">
               <Calendar
                 mode="single"
                 selected={new Date(editedData.dueDate)}
@@ -318,13 +318,16 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                     dueDate: next.getTime(),
                   });
                 }}
-                className="rounded-md border"
+                className="rounded-xl border border-brand-ink/10 bg-brand-paper shadow-soft"
               />
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-ink/10 bg-brand-cream/60 p-2.5">
+                <span className="font-mono text-[11px] uppercase tracking-wide text-brand-muted">
+                  Time
+                </span>
                 <Input
                   type="time"
                   aria-label="Due time"
-                  className="w-auto"
+                  className="h-9 w-auto border-brand-ink/15 bg-brand-paper font-mono text-sm text-brand-ink focus-visible:ring-brand-accent"
                   value={
                     hasLocalTime(editedData.dueDate)
                       ? toTimeInputValue(editedData.dueDate)
@@ -341,11 +344,12 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                     });
                   }}
                 />
-                {hasLocalTime(editedData.dueDate) && (
+                {hasLocalTime(editedData.dueDate) ? (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
+                    className="text-brand-muted hover:text-brand-ink"
                     onClick={() =>
                       setEditedData({
                         ...editedData,
@@ -358,6 +362,10 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                   >
                     Clear time
                   </Button>
+                ) : (
+                  <span className="text-xs text-brand-muted">
+                    Optional — leave empty for a date-only task
+                  </span>
                 )}
               </div>
             </div>
@@ -367,8 +375,10 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
               className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-brand-accentDark"
               onClick={() => toggleEdit("dueDate")}
             >
-              <CalendarIcon className="w-4 h-4 text-brand-accentDark capitalize" />
-              <p className="text-sm">{formatDueDateTime(editedData.dueDate)}</p>
+              <CalendarIcon className="h-4 w-4 text-brand-accentDark" />
+              <p className="font-mono text-sm text-brand-ink">
+                {formatDueDateTime(editedData.dueDate)}
+              </p>
             </button>
           )}
         </div>
