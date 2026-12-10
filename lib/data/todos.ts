@@ -153,11 +153,7 @@ export async function getOpenTodoCountsByLabel(
     .where(and(eq(todos.userId, userId), eq(todos.isCompleted, false)))
     .groupBy(todos.labelId);
 
-  const counts: Record<string, number> = {};
-  for (const row of rows) {
-    counts[row.labelId] = row.count;
-  }
-  return counts;
+  return Object.fromEntries(rows.map((row) => [row.labelId, row.count]));
 }
 
 export async function listHighPriorityTodos(

@@ -10,11 +10,7 @@ import {
   type ChatEvent,
   type ChatTurn,
 } from "@/convex/lib/assistant/protocol";
-import type { Proposal } from "@/convex/lib/assistant/proposal";
-import {
-  useConvexAiToken,
-  useNeonAiPassThrough,
-} from "@/hooks/useAiToken";
+import { useConvexAiToken, useNeonAiPassThrough } from "@/hooks/useAiToken";
 import { describeAiError, streamChat } from "@/lib/ai/client";
 import { isNeonDataBackend } from "@/lib/data/backend";
 import { neonApi } from "@/lib/query/api-client";

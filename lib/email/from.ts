@@ -10,8 +10,7 @@ export type ParsedEmailFrom = {
   address: string;
 };
 
-const NAMED_FROM =
-  /^\s*(?:"([^"]+)"|([^<]*?))?\s*<\s*([^>]+)\s*>\s*$/;
+const NAMED_FROM = /^\s*(?:"([^"]+)"|([^<]*?))?\s*<\s*([^>]+)\s*>\s*$/;
 
 export function parseEmailFrom(raw: string): ParsedEmailFrom {
   const trimmed = raw.trim();

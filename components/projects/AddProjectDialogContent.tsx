@@ -89,11 +89,7 @@ function AddProjectForm({
 
 function AddProjectDialogContentConvex() {
   const createAProject = useMutation(api.queries.projects.createAProject);
-  return (
-    <AddProjectForm
-      onCreate={async (name) => createAProject({ name })}
-    />
-  );
+  return <AddProjectForm onCreate={async (name) => createAProject({ name })} />;
 }
 
 function AddProjectDialogContentNeon() {

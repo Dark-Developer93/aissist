@@ -240,9 +240,7 @@ export const neonApi = {
       if (opts?.userId) params.set("userId", opts.userId);
       if (opts?.stats) params.set("stats", "1");
       const qs = params.toString();
-      return request<unknown>(
-        `/api/data/admin/activity${qs ? `?${qs}` : ""}`,
-      );
+      return request<unknown>(`/api/data/admin/activity${qs ? `?${qs}` : ""}`);
     },
   },
 };

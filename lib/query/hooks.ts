@@ -138,10 +138,7 @@ export function useNeonAdminMe(enabled = true) {
   });
 }
 
-export function useNeonActivityList(
-  userId: string | null,
-  enabled = true,
-) {
+export function useNeonActivityList(userId: string | null, enabled = true) {
   return useQuery({
     queryKey: queryKeys.activity.list(userId),
     queryFn: () =>
@@ -153,10 +150,7 @@ export function useNeonActivityList(
   });
 }
 
-export function useNeonActivityStats(
-  userId: string | null,
-  enabled = true,
-) {
+export function useNeonActivityStats(userId: string | null, enabled = true) {
   return useQuery({
     queryKey: queryKeys.activity.stats(userId),
     queryFn: () =>

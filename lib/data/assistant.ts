@@ -1,8 +1,5 @@
 import type { AppDb } from "@/db/client";
-import type {
-  ApplyResult,
-  Proposal,
-} from "@/convex/lib/assistant/proposal";
+import type { ApplyResult, Proposal } from "@/convex/lib/assistant/proposal";
 import {
   DESCRIPTION_MAX_LENGTH,
   TITLE_MAX_LENGTH,
@@ -27,12 +24,7 @@ import {
   findSystemLabel,
   findSystemProject,
 } from "./system";
-import {
-  createTodo,
-  deleteTodo,
-  setTodoCompleted,
-  updateTodo,
-} from "./todos";
+import { createTodo, deleteTodo, setTodoCompleted, updateTodo } from "./todos";
 
 const MAX_CAPTURED_TASKS = 20;
 
@@ -133,8 +125,7 @@ export async function applyProposal(
       if (proposal.target === "task") {
         const existing = await getOwnedTodo(db, proposal.taskId, userId);
         if (!existing) return { ok: false, error: "Task not found." };
-        const projectId =
-          proposal.changes.projectId ?? existing.projectId;
+        const projectId = proposal.changes.projectId ?? existing.projectId;
         const labelId = proposal.changes.labelId ?? existing.labelId;
         const updated = await updateTodo(db, userId, {
           taskId: existing.id,
@@ -162,7 +153,8 @@ export async function applyProposal(
         projectId: existing.projectId,
         labelId: existing.labelId,
       });
-      if (!updated) return { ok: false, error: "Couldn't update the sub-task." };
+      if (!updated)
+        return { ok: false, error: "Couldn't update the sub-task." };
       return { ok: true, message: "Changes saved." };
     }
     case "set_completed": {
@@ -226,25 +218,35 @@ export async function createCapturedTasks(
     };
   }
   const fallback = await defaults(db);
-  let created = 0;
-  for (const task of tasks) {
-    const invalid = validateFields(task);
-    if (invalid) return { ok: false, error: invalid };
-    const projectId = task.projectId ?? fallback.project.id;
-    const project = await getReadableProject(db, projectId, userId);
-    if (!project) {
-      return { ok: false, error: "Unknown project." };
-    }
-    const id = await createTodo(db, userId, {
-      taskName: task.title.trim(),
-      description: task.description,
-      dueDate: task.dueDate,
-      priority: task.priority,
-      projectId,
-      labelId: fallback.label.id,
-    });
-    if (!id) return { ok: false, error: "Couldn't create a captured task." };
-    created += 1;
+  const results = await Promise.all(
+    tasks.map(async (task) => {
+      const invalid = validateFields(task);
+      if (invalid) return { ok: false as const, error: invalid };
+      const projectId = task.projectId ?? fallback.project.id;
+      const project = await getReadableProject(db, projectId, userId);
+      if (!project) {
+        return { ok: false as const, error: "Unknown project." };
+      }
+      const id = await createTodo(db, userId, {
+        taskName: task.title.trim(),
+        description: task.description,
+        dueDate: task.dueDate,
+        priority: task.priority,
+        projectId,
+        labelId: fallback.label.id,
+      });
+      if (!id) {
+        return {
+          ok: false as const,
+          error: "Couldn't create a captured task.",
+        };
+      }
+      return { ok: true as const };
+    }),
+  );
+  const failure = results.find((result) => !result.ok);
+  if (failure && !failure.ok) {
+    return { ok: false, error: failure.error };
   }
-  return { ok: true, created };
+  return { ok: true, created: results.length };
 }

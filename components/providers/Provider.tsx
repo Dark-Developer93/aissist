@@ -9,8 +9,8 @@ import { AddTaskProvider } from "@/components/add-tasks/AddTaskProvider";
 import AddTaskFab from "@/components/add-tasks/AddTaskFab";
 import { PreferencesProvider } from "@/components/providers/PreferencesProvider";
 import { QueryProvider } from "@/components/providers/QueryProvider";
-import { useConvexAuth } from "../../hooks/useConvexAuth";
 import { isNeonDataBackend } from "@/lib/data/backend";
+import { useConvexAuth } from "../../hooks/useConvexAuth";
 
 function ConvexTree({
   children,

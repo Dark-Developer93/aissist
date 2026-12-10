@@ -37,9 +37,7 @@ function LandingRedirectView({
 
 function LandingRedirectConvex() {
   const prefs = useQuery(api.preferences.get);
-  return (
-    <LandingRedirectView defaultLandingPage={prefs?.defaultLandingPage} />
-  );
+  return <LandingRedirectView defaultLandingPage={prefs?.defaultLandingPage} />;
 }
 
 function LandingRedirectNeon() {

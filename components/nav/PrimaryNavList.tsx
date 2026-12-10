@@ -66,7 +66,11 @@ function PrimaryNavListView({
   );
 }
 
-function PrimaryNavListNeon(props: {
+function PrimaryNavListNeon({
+  linkClassName,
+  iconClassName,
+  closeOnNavigate,
+}: {
   linkClassName?: string;
   iconClassName?: string;
   closeOnNavigate: boolean;
@@ -75,14 +79,18 @@ function PrimaryNavListNeon(props: {
   return (
     <PrimaryNavListView
       isAdmin={me.data?.isAdmin === true}
-      linkClassName={props.linkClassName}
-      iconClassName={props.iconClassName}
-      closeOnNavigate={props.closeOnNavigate}
+      linkClassName={linkClassName}
+      iconClassName={iconClassName}
+      closeOnNavigate={closeOnNavigate}
     />
   );
 }
 
-function PrimaryNavListConvex(props: {
+function PrimaryNavListConvex({
+  linkClassName,
+  iconClassName,
+  closeOnNavigate,
+}: {
   linkClassName?: string;
   iconClassName?: string;
   closeOnNavigate: boolean;
@@ -91,9 +99,9 @@ function PrimaryNavListConvex(props: {
   return (
     <PrimaryNavListView
       isAdmin={isAdmin}
-      linkClassName={props.linkClassName}
-      iconClassName={props.iconClassName}
-      closeOnNavigate={props.closeOnNavigate}
+      linkClassName={linkClassName}
+      iconClassName={iconClassName}
+      closeOnNavigate={closeOnNavigate}
     />
   );
 }

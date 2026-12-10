@@ -90,11 +90,7 @@ function TodayTodosConvex() {
     tzOffsetMinutes,
   });
   return (
-    <TodayTodosView
-      all={todos}
-      today={todayTodos}
-      overdue={overdueTodos}
-    />
+    <TodayTodosView all={todos} today={todayTodos} overdue={overdueTodos} />
   );
 }
 

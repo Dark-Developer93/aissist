@@ -22,10 +22,7 @@ import {
   checkCaptureUpload,
   type CaptureResponse,
 } from "@/convex/lib/assistant/protocol";
-import {
-  useConvexAiToken,
-  useNeonAiPassThrough,
-} from "@/hooks/useAiToken";
+import { useConvexAiToken, useNeonAiPassThrough } from "@/hooks/useAiToken";
 import {
   AiRequestError,
   describeAiError,
@@ -72,13 +69,15 @@ function CapturePanelView({
 }: {
   withToken: <T>(run: (token: string) => Promise<T>) => Promise<T>;
   projects: { id: string; name: string }[];
-  createTasks: (tasks: Array<{
-    title: string;
-    description?: string;
-    dueDate: number;
-    priority: number;
-    projectId?: string;
-  }>) => Promise<{ ok: true; created: number } | { ok: false; error: string }>;
+  createTasks: (
+    tasks: Array<{
+      title: string;
+      description?: string;
+      dueDate: number;
+      priority: number;
+      projectId?: string;
+    }>,
+  ) => Promise<{ ok: true; created: number } | { ok: false; error: string }>;
 }) {
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const [drafts, setDrafts] = useState<DraftTask[]>([]);

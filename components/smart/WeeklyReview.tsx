@@ -76,7 +76,7 @@ function WeeklyReviewView({
   loading,
   review,
   todosLoading,
-  todosById,
+  todosById: _todosById,
   selectedId,
   selectedTodo,
   onRun,

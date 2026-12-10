@@ -250,11 +250,11 @@ function AddTaskInlineNeon({
     }
     try {
       const result = (await neonApi.ai.duplicates({
-            title: values.taskName,
-          })) as {
-            severity: "none" | "similar" | "likely";
-            hits: { id: string; title: string; score: number }[];
-          };
+        title: values.taskName,
+      })) as {
+        severity: "none" | "similar" | "likely";
+        hits: { id: string; title: string; score: number }[];
+      };
       const matches = result.hits;
       if (result.severity === "none" || matches.length === 0) {
         await saveTask(values);
@@ -440,11 +440,11 @@ function AddTaskInlineNeon({
     suggestTimer.current = setTimeout(async () => {
       try {
         const result = (await neonApi.ai.suggestMeta({ title: trimmed })) as {
-              projectId: string | null;
-              labelId: string | null;
-              priority: number | null;
-              support: number;
-            };
+          projectId: string | null;
+          labelId: string | null;
+          priority: number | null;
+          support: number;
+        };
         if (seq !== suggestSeq.current) return;
         if (result.support === 0) {
           setMetaSuggestion(null);
@@ -976,7 +976,7 @@ function AddTaskInlineConvex({
     }
     try {
       const result = await checkDuplicates({ title: values.taskName });
-      const matches = result.matches;
+      const { matches } = result;
       if (result.severity === "none" || matches.length === 0) {
         await saveTask(values);
         return;
@@ -1024,9 +1024,9 @@ function AddTaskInlineConvex({
         setParsing(true);
         try {
           const parsed = await parseQuickAdd({
-                text: values.taskName,
-                tzOffsetMinutes: new Date().getTimezoneOffset(),
-              });
+            text: values.taskName,
+            tzOffsetMinutes: new Date().getTimezoneOffset(),
+          });
           if (parsed.title.trim()) {
             const merged = mergeParsedIntoValues(values, parsed);
             form.setValue("taskName", merged.taskName);
@@ -1068,9 +1068,9 @@ function AddTaskInlineConvex({
     setParsing(true);
     try {
       const parsed = await parseQuickAdd({
-            text,
-            tzOffsetMinutes: new Date().getTimezoneOffset(),
-          });
+        text,
+        tzOffsetMinutes: new Date().getTimezoneOffset(),
+      });
       if (!parsed.title.trim()) {
         toast({
           title: "Couldn't find a task title in that text",
@@ -1532,7 +1532,6 @@ function AddTaskInlineConvex({
   );
 }
 
-
 export default function AddTaskInline(props: {
   setShowAddTask: Dispatch<SetStateAction<boolean>>;
   parentTask?: Doc<"todos">;
@@ -1546,4 +1545,3 @@ export default function AddTaskInline(props: {
   if (isNeonDataBackend()) return <AddTaskInlineNeon {...props} />;
   return <AddTaskInlineConvex {...props} />;
 }
-

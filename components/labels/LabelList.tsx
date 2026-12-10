@@ -12,10 +12,7 @@ import AddLabelDialog from "@/components/labels/AddLabelDialog";
 import { quickFilters } from "@/components/labels/quickFilters";
 import { isNeonDataBackend } from "@/lib/data/backend";
 import type { LabelDto } from "@/lib/data/types";
-import {
-  useNeonLabels,
-  useNeonOpenCountsByLabel,
-} from "@/lib/query/hooks";
+import { useNeonLabels, useNeonOpenCountsByLabel } from "@/lib/query/hooks";
 
 function LabelListBody({
   labels,
@@ -123,9 +120,7 @@ function LabelListNeon() {
     );
   }
 
-  return (
-    <LabelListBody labels={labels.data} openCounts={openCounts.data} />
-  );
+  return <LabelListBody labels={labels.data} openCounts={openCounts.data} />;
 }
 
 function LabelListConvex() {

@@ -1,9 +1,5 @@
 import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
-import {
-  deleteLabel,
-  getLabelById,
-  renameLabel,
-} from "@/lib/data/labels";
+import { deleteLabel, getLabelById, renameLabel } from "@/lib/data/labels";
 
 export const runtime = "nodejs";
 

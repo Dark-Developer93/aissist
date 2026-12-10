@@ -96,16 +96,19 @@ export async function streamChat(options: {
   const neon = isNeonDataBackend();
   let response: Response;
   try {
-    response = await fetch(neon ? "/api/ai/chat" : `${convexSiteUrl()}/ai/chat`, {
-      method: "POST",
-      credentials: neon ? "include" : "same-origin",
-      headers: {
-        ...(neon ? {} : { Authorization: `Bearer ${options.token}` }),
-        "Content-Type": "application/json",
+    response = await fetch(
+      neon ? "/api/ai/chat" : `${convexSiteUrl()}/ai/chat`,
+      {
+        method: "POST",
+        credentials: neon ? "include" : "same-origin",
+        headers: {
+          ...(neon ? {} : { Authorization: `Bearer ${options.token}` }),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(options.body),
+        signal: options.signal,
       },
-      body: JSON.stringify(options.body),
-      signal: options.signal,
-    });
+    );
   } catch (error) {
     throw networkError(error);
   }

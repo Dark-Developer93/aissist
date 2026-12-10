@@ -22,9 +22,7 @@ export async function POST(request: Request) {
         });
         controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
         controller.enqueue(
-          encoder.encode(
-            `data: ${JSON.stringify({ type: "done" })}\n\n`,
-          ),
+          encoder.encode(`data: ${JSON.stringify({ type: "done" })}\n\n`),
         );
         controller.close();
       },

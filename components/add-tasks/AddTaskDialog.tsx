@@ -166,7 +166,7 @@ function AddTaskDialogBody({
   onDeleteSubTodo: (subTaskId: string) => Promise<void>;
   onSave: (edited: TodoItem) => Promise<void>;
 }) {
-  const { projectId, labelId, _id, taskName, description } = data;
+  const { projectId, _id, taskName, description } = data;
   const pathname = usePathname() || "/loggedin";
 
   const [isEditing, setIsEditing] = useState(emptyEditing);

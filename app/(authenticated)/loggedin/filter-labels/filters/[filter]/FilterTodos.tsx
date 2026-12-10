@@ -113,10 +113,7 @@ function FilterTodosConvex({ filterId }: { filterId: QuickFilterId }) {
 function FilterTodosNeon({ filterId }: { filterId: QuickFilterId }) {
   const tzOffsetMinutes = new Date().getTimezoneOffset();
 
-  const dueToday = useNeonTodayTodos(
-    tzOffsetMinutes,
-    filterId === "due-today",
-  );
+  const dueToday = useNeonTodayTodos(tzOffsetMinutes, filterId === "due-today");
   const overdue = useNeonOverdueTodos(tzOffsetMinutes, filterId === "overdue");
   const highPriority = useNeonHighPriorityTodos(filterId === "high-priority");
   const noDueDate = useNeonNoDueDateTodos(filterId === "no-due-date");

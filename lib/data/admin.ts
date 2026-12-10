@@ -54,21 +54,24 @@ export async function listAiCallsForAdmin(
     userIds.length === 0
       ? []
       : await db.select().from(user).where(inArray(user.id, userIds));
-  const usersById = new Map<string, ActivityUser>();
-  for (const row of userRows) {
-    usersById.set(row.id, {
-      userId: row.id,
-      email: row.email,
-      name: row.name,
-    });
-  }
-  for (const id of userIds) {
-    if (usersById.has(id)) continue;
-    usersById.set(id, {
-      userId: id,
-      email: "(deleted user)",
-    });
-  }
+  const usersById = new Map<string, ActivityUser>(
+    userRows.map((row) => [
+      row.id,
+      {
+        userId: row.id,
+        email: row.email,
+        name: row.name,
+      },
+    ]),
+  );
+  userIds.forEach((id) => {
+    if (!usersById.has(id)) {
+      usersById.set(id, {
+        userId: id,
+        email: "(deleted user)",
+      });
+    }
+  });
 
   const calls = rows.map((row) => ({
     _id: row.id,
@@ -90,7 +93,7 @@ export async function listAiCallsForAdmin(
   }));
 
   const filterUsers = new Map<string, ActivityUser>();
-  for (const call of calls) filterUsers.set(call.user.userId, call.user);
+  calls.forEach((call) => filterUsers.set(call.user.userId, call.user));
   if (options.userId) {
     const selected = usersById.get(options.userId);
     if (selected) filterUsers.set(options.userId, selected);
@@ -114,7 +117,10 @@ export async function statsAiCallsForAdmin(
         .select()
         .from(aiCalls)
         .where(
-          and(eq(aiCalls.userId, options.userId), gte(aiCalls.createdAt, since)),
+          and(
+            eq(aiCalls.userId, options.userId),
+            gte(aiCalls.createdAt, since),
+          ),
         )
         .orderBy(desc(aiCalls.createdAt))
         .limit(STATS_MAX_ROWS)
