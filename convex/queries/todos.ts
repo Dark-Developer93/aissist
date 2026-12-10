@@ -4,9 +4,8 @@ import { mutation, query, action } from "../_generated/server";
 import { api } from "../_generated/api";
 import { trackedEmbed } from "../lib/aiTracking";
 import {
-  dayBounds,
-  groupUpcomingByLocalDate,
-  isValidTzOffset,
+  groupUpcomingTodos,
+  resolveTodayBounds,
 } from "../lib/dates";
 import {
   getAuthUserId,
@@ -107,26 +106,32 @@ export const getTodosTotalByProjectId = query({
 
 export const todayTodos = query({
   args: {
-    tzOffsetMinutes: v.number(),
+    // Optional so a Convex deploy stays safe for old frontends that omit it.
+    tzOffsetMinutes: v.optional(v.number()),
   },
   handler: async (ctx, { tzOffsetMinutes }) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       return [];
     }
-    if (!isValidTzOffset(tzOffsetMinutes)) {
-      throw new Error("Invalid timezone offset");
-    }
 
-    const { start, end } = dayBounds(Date.now(), tzOffsetMinutes);
+    const { start, end, inclusiveEnd } = resolveTodayBounds(
+      Date.now(),
+      tzOffsetMinutes,
+    );
     const todos = await ctx.db
       .query("todos")
       .filter((q) => q.eq(q.field("userId"), userId))
       .filter((q) =>
-        q.and(
-          q.gte(q.field("dueDate"), start),
-          q.lt(q.field("dueDate"), end),
-        ),
+        inclusiveEnd
+          ? q.and(
+              q.gte(q.field("dueDate"), start),
+              q.lte(q.field("dueDate"), end),
+            )
+          : q.and(
+              q.gte(q.field("dueDate"), start),
+              q.lt(q.field("dueDate"), end),
+            ),
       )
       .collect();
     // Planned tasks first (planOrder), otherwise dueDate / insertion order.
@@ -136,18 +141,15 @@ export const todayTodos = query({
 
 export const overdueTodos = query({
   args: {
-    tzOffsetMinutes: v.number(),
+    tzOffsetMinutes: v.optional(v.number()),
   },
   handler: async (ctx, { tzOffsetMinutes }) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       return [];
     }
-    if (!isValidTzOffset(tzOffsetMinutes)) {
-      throw new Error("Invalid timezone offset");
-    }
 
-    const { start } = dayBounds(Date.now(), tzOffsetMinutes);
+    const { start } = resolveTodayBounds(Date.now(), tzOffsetMinutes);
     return await ctx.db
       .query("todos")
       .filter((q) => q.eq(q.field("userId"), userId))
@@ -365,15 +367,12 @@ export const createTodoAndEmbeddings = action({
 
 export const groupTodosByDate = query({
   args: {
-    tzOffsetMinutes: v.number(),
+    tzOffsetMinutes: v.optional(v.number()),
   },
   handler: async (ctx, { tzOffsetMinutes }) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) {
       return {};
-    }
-    if (!isValidTzOffset(tzOffsetMinutes)) {
-      throw new Error("Invalid timezone offset");
     }
 
     const todos = await ctx.db
@@ -381,7 +380,7 @@ export const groupTodosByDate = query({
       .filter((q) => q.eq(q.field("userId"), userId))
       .collect();
 
-    return groupUpcomingByLocalDate(todos, Date.now(), tzOffsetMinutes);
+    return groupUpcomingTodos(todos, Date.now(), tzOffsetMinutes);
   },
 });
 
