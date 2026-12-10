@@ -4,6 +4,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import {
   getOwnedSubTodo,
   getOwnedTodo,
+  getOwnedUserPreferences,
   getOwnedUserProject,
   getReadableLabel,
   getReadableProject,
@@ -164,5 +165,46 @@ describe("readable and owned loaders", () => {
     expect(
       await getOwnedUserProject(ctx, "projects|bob" as Id<"projects">, alice),
     ).toBeNull();
+  });
+});
+
+describe("getOwnedUserPreferences", () => {
+  it("returns the preferences row for the given user only", async () => {
+    const alicePrefs = {
+      _id: "userPreferences|alice",
+      _creationTime: 0,
+      userId: alice,
+      theme: "dark" as const,
+      weekStartDay: 1,
+      timeZone: "UTC",
+      defaultLandingPage: "today" as const,
+      autoSuggestOnNewTasks: true,
+      duplicateDetection: false,
+    } as Doc<"userPreferences">;
+
+    const prefsCtx = {
+      db: {
+        query: () => ({
+          withIndex: (
+            _name: string,
+            build: (q: {
+              eq: (field: string, value: Id<"users">) => Id<"users">;
+            }) => Id<"users">,
+          ) => {
+            const userId = build({ eq: (_f, v) => v });
+            return {
+              unique: async () =>
+                userId === alicePrefs.userId ? alicePrefs : null,
+            };
+          },
+        }),
+      },
+    } as never;
+
+    expect(await getOwnedUserPreferences(prefsCtx, alice)).toMatchObject({
+      theme: "dark",
+      userId: alice,
+    });
+    expect(await getOwnedUserPreferences(prefsCtx, bob)).toBeNull();
   });
 });

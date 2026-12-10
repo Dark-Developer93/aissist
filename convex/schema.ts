@@ -119,4 +119,18 @@ export default defineSchema({
   // One row per Gemini request made on a user's behalf (AI activity page).
   // Metadata only: no prompts, task text or model output is stored.
   aiCalls: defineTable(aiCallFields).index("by_user", ["userId"]),
+  // Per-user settings (theme, AI toggles, landing page, etc.).
+  userPreferences: defineTable({
+    userId: v.id("users"),
+    theme: v.union(
+      v.literal("light"),
+      v.literal("dark"),
+      v.literal("system"),
+    ),
+    weekStartDay: v.number(),
+    timeZone: v.string(),
+    defaultLandingPage: v.union(v.literal("inbox"), v.literal("today")),
+    autoSuggestOnNewTasks: v.boolean(),
+    duplicateDetection: v.boolean(),
+  }).index("by_user", ["userId"]),
 });

@@ -35,6 +35,7 @@ import MetaSuggestions from "@/components/smart/MetaSuggestions";
 import QuickAddPreview, {
   type QuickAddPreviewData,
 } from "@/components/smart/QuickAddPreview";
+import { usePreferences } from "@/components/providers/PreferencesProvider";
 import {
   Select,
   SelectContent,
@@ -82,6 +83,7 @@ export default function AddTaskInline({
   projectId?: Id<"projects">;
 }) {
   const { toast } = useToast();
+  const { preferences } = usePreferences();
   const projects = useQuery(api.queries.projects.getProjects) ?? [];
   const labels = useQuery(api.queries.labels.getLabels) ?? [];
   const defaultProject = useQuery(api.queries.projects.getDefaultProject);
@@ -184,7 +186,7 @@ export default function AddTaskInline({
 
   const runDuplicateGate = async (values: FormValues) => {
     // Sub-tasks skip duplicate search against top-level todos for now.
-    if (parentId) {
+    if (parentId || !preferences.duplicateDetection) {
       await saveTask(values);
       return;
     }
@@ -304,7 +306,12 @@ export default function AddTaskInline({
   };
 
   const scheduleMetaSuggest = (title: string) => {
-    if (parentId || quickPreview) return;
+    if (parentId || quickPreview || !preferences.autoSuggestOnNewTasks) {
+      if (!preferences.autoSuggestOnNewTasks) {
+        setMetaSuggestion(null);
+      }
+      return;
+    }
     if (suggestTimer.current) clearTimeout(suggestTimer.current);
     const trimmed = title.trim();
     if (trimmed.length < 4) {

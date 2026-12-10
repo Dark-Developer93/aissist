@@ -6,6 +6,7 @@ import { DayPicker } from "react-day-picker";
 
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { usePreferences } from "@/components/providers/PreferencesProvider";
 
 export type CalendarProps = React.ComponentProps<typeof DayPicker>;
 
@@ -19,11 +20,16 @@ function Calendar({
   className,
   classNames,
   showOutsideDays = true,
+  weekStartsOn,
   ...props
 }: CalendarProps) {
+  const { preferences } = usePreferences();
+  const startDay = weekStartsOn ?? preferences.weekStartDay;
+
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
+      weekStartsOn={startDay}
       className={cn("p-3", className)}
       classNames={{
         months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",

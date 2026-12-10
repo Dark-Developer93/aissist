@@ -59,7 +59,7 @@ export function middleware(request: NextRequest) {
   }
 
   if (isAuthPage && signedIn) {
-    return NextResponse.redirect(new URL("/loggedin", request.url));
+    return NextResponse.redirect(new URL("/loggedin/start", request.url));
   }
 
   return NextResponse.next();
