@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { useAction, useQuery } from "convex/react";
 
 import { api } from "@/convex/_generated/api";
-import { Id } from "@/convex/_generated/dataModel";
+import { Doc, Id } from "@/convex/_generated/dataModel";
 import AddTaskDialog from "@/components/add-tasks/AddTaskDialog";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/hooks/use-toast";
 import { formatDueDateTime } from "@/utils";
+
+interface ReviewTaskSummary {
+  id: string;
+  title: string;
+  projectName?: string;
+}
 
 interface ReviewResult {
   range: string;
@@ -33,28 +39,30 @@ interface ReviewResult {
   suggestions: string[];
 }
 
-const taskButtonClassName =
-  "block w-full truncate rounded-md px-1.5 py-1 text-left text-brand-ink transition-colors hover:bg-brand-cream hover:text-brand-accentDark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent";
+const reviewTaskButtonClassName =
+  "block w-full truncate rounded-md px-1 py-0.5 text-left text-brand-ink transition-colors hover:bg-brand-ink/[0.03] hover:text-brand-accentDark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-1 focus-visible:ring-offset-brand-paper";
 
 function ReviewTaskButton({
-  label,
+  task,
   meta,
   onOpen,
 }: {
-  label: string;
-  meta?: string;
-  onOpen: () => void;
+  task: ReviewTaskSummary;
+  meta?: ReactNode;
+  onOpen: (id: string) => void;
 }) {
   return (
-    <button type="button" onClick={onOpen} className={taskButtonClassName}>
-      {label}
-      {meta ? (
-        <span className="font-mono text-[11px] text-brand-muted">
-          {" · "}
-          {meta}
-        </span>
-      ) : null}
-    </button>
+    <li>
+      <button
+        type="button"
+        onClick={() => onOpen(task.id)}
+        aria-label={`Open task "${task.title}"`}
+        className={reviewTaskButtonClassName}
+      >
+        {task.title}
+        {meta}
+      </button>
+    </li>
   );
 }
 
@@ -63,9 +71,9 @@ export default function WeeklyReview() {
   const generate = useAction(api.smart.weeklyReview.generate);
   const [loading, setLoading] = useState(false);
   const [review, setReview] = useState<ReviewResult | null>(null);
-  const [openTaskId, setOpenTaskId] = useState<Id<"todos"> | null>(null);
+  const [selectedId, setSelectedId] = useState<Id<"todos"> | null>(null);
 
-  const reviewTaskIds = useMemo(() => {
+  const reviewIds = useMemo(() => {
     if (!review) return [] as Id<"todos">[];
     return [
       ...new Set([
@@ -77,34 +85,42 @@ export default function WeeklyReview() {
 
   const todos = useQuery(
     api.queries.todos.getTodosByIds,
-    reviewTaskIds.length > 0 ? { ids: reviewTaskIds } : "skip",
+    reviewIds.length > 0 ? { ids: reviewIds } : "skip",
   );
 
-  const selectedTodo = todos?.find((todo) => todo._id === openTaskId);
+  const todosById = useMemo(() => {
+    const map = new Map<string, Doc<"todos">>();
+    (todos ?? []).forEach((todo) => {
+      map.set(todo._id, todo);
+    });
+    return map;
+  }, [todos]);
 
-  useEffect(() => {
-    if (!openTaskId || todos === undefined) return;
-    if (!selectedTodo) {
+  const selectedTodo = selectedId ? todosById.get(selectedId) : undefined;
+
+  const openTask = (id: string) => {
+    // Wait for getTodosByIds before opening — avoid a false "not found" toast.
+    if (todos === undefined) return;
+    const todoId = id as Id<"todos">;
+    if (!todosById.has(todoId)) {
       toast({
-        title: "That task is no longer available",
-        duration: 3000,
+        title: "Couldn't open that task",
+        description: "It may have been deleted since the review was generated.",
+        duration: 4000,
       });
-      setOpenTaskId(null);
+      return;
     }
-  }, [openTaskId, selectedTodo, todos, toast]);
-
-  const openTask = (taskId: string) => {
-    setOpenTaskId(taskId as Id<"todos">);
+    setSelectedId(todoId);
   };
 
   const run = async () => {
     setLoading(true);
+    setSelectedId(null);
     try {
       const result = await generate({
         tzOffsetMinutes: new Date().getTimezoneOffset(),
       });
       setReview(result);
-      setOpenTaskId(null);
     } catch {
       toast({
         title: "Couldn't generate the weekly review",
@@ -192,13 +208,19 @@ export default function WeeklyReview() {
               ) : (
                 <ul className="space-y-1.5 text-sm">
                   {review.completed.map((task) => (
-                    <li key={task.id}>
-                      <ReviewTaskButton
-                        label={task.title}
-                        meta={task.projectName}
-                        onOpen={() => openTask(task.id)}
-                      />
-                    </li>
+                    <ReviewTaskButton
+                      key={task.id}
+                      task={task}
+                      onOpen={openTask}
+                      meta={
+                        task.projectName ? (
+                          <span className="text-brand-muted">
+                            {" "}
+                            · {task.projectName}
+                          </span>
+                        ) : null
+                      }
+                    />
                   ))}
                 </ul>
               )}
@@ -214,13 +236,17 @@ export default function WeeklyReview() {
               ) : (
                 <ul className="space-y-1.5 text-sm">
                   {review.slipped.map((task) => (
-                    <li key={task.id}>
-                      <ReviewTaskButton
-                        label={task.title}
-                        meta={`due ${formatDueDateTime(task.dueDate)}`}
-                        onOpen={() => openTask(task.id)}
-                      />
-                    </li>
+                    <ReviewTaskButton
+                      key={task.id}
+                      task={task}
+                      onOpen={openTask}
+                      meta={
+                        <span className="font-mono text-[11px] text-brand-muted">
+                          {" "}
+                          · due {formatDueDateTime(task.dueDate)}
+                        </span>
+                      }
+                    />
                   ))}
                 </ul>
               )}
@@ -241,9 +267,9 @@ export default function WeeklyReview() {
       )}
 
       <Dialog
-        open={Boolean(openTaskId && selectedTodo)}
+        open={selectedId !== null && selectedTodo !== undefined}
         onOpenChange={(open) => {
-          if (!open) setOpenTaskId(null);
+          if (!open) setSelectedId(null);
         }}
       >
         {selectedTodo ? <AddTaskDialog data={selectedTodo} /> : null}
