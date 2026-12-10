@@ -14,6 +14,7 @@ import {
   getReadableProject,
 } from "../lib/ownership";
 import { sortByPlanOrder } from "../lib/smart/planOrder";
+import { hasNoDueDate, isHighPriority } from "../lib/todoFilters";
 
 export const get = query({
   args: {},
@@ -104,6 +105,94 @@ export const getTodosTotalByProjectId = query({
   },
 });
 
+export const getInCompleteTodosByLabelId = query({
+  args: {
+    labelId: v.id("labels"),
+  },
+  handler: async (ctx, { labelId }) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return [];
+    }
+    const label = await getReadableLabel(ctx, labelId, userId);
+    if (!label) {
+      return [];
+    }
+    return await ctx.db
+      .query("todos")
+      .filter((q) => q.eq(q.field("userId"), userId))
+      .filter((q) => q.eq(q.field("labelId"), labelId))
+      .filter((q) => q.eq(q.field("isCompleted"), false))
+      .collect();
+  },
+});
+
+export const getCompletedTodosByLabelId = query({
+  args: {
+    labelId: v.id("labels"),
+  },
+  handler: async (ctx, { labelId }) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return [];
+    }
+    const label = await getReadableLabel(ctx, labelId, userId);
+    if (!label) {
+      return [];
+    }
+    return await ctx.db
+      .query("todos")
+      .filter((q) => q.eq(q.field("userId"), userId))
+      .filter((q) => q.eq(q.field("labelId"), labelId))
+      .filter((q) => q.eq(q.field("isCompleted"), true))
+      .collect();
+  },
+});
+
+export const getTodosByLabelId = query({
+  args: {
+    labelId: v.id("labels"),
+  },
+  handler: async (ctx, { labelId }) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return [];
+    }
+    const label = await getReadableLabel(ctx, labelId, userId);
+    if (!label) {
+      return [];
+    }
+    return await ctx.db
+      .query("todos")
+      .filter((q) => q.eq(q.field("userId"), userId))
+      .filter((q) => q.eq(q.field("labelId"), labelId))
+      .collect();
+  },
+});
+
+/** Open-task counts keyed by label id for the Filters & Labels list. */
+export const getOpenTodoCountsByLabel = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return {} as Record<string, number>;
+    }
+    const todos = await ctx.db
+      .query("todos")
+      .filter((q) => q.eq(q.field("userId"), userId))
+      .filter((q) => q.eq(q.field("isCompleted"), false))
+      .collect();
+
+    const counts: Record<string, number> = {};
+    for (const todo of todos) {
+      const key = todo.labelId;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  },
+});
+
 export const todayTodos = query({
   args: {
     // Optional so a Convex deploy stays safe for old frontends that omit it.
@@ -155,6 +244,42 @@ export const overdueTodos = query({
       .filter((q) => q.eq(q.field("userId"), userId))
       .filter((q) => q.lt(q.field("dueDate"), start))
       .collect();
+  },
+});
+
+export const highPriorityTodos = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return [];
+    }
+    const todos = await ctx.db
+      .query("todos")
+      .filter((q) => q.eq(q.field("userId"), userId))
+      .filter((q) => q.eq(q.field("isCompleted"), false))
+      .collect();
+    return todos.filter((todo) => isHighPriority(todo.priority));
+  },
+});
+
+/**
+ * Open tasks without a due date. The schema currently requires `dueDate`,
+ * so this returns an empty list until undated tasks are supported.
+ */
+export const noDueDateTodos = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return [];
+    }
+    const todos = await ctx.db
+      .query("todos")
+      .filter((q) => q.eq(q.field("userId"), userId))
+      .filter((q) => q.eq(q.field("isCompleted"), false))
+      .collect();
+    return todos.filter((todo) => hasNoDueDate(todo.dueDate));
   },
 });
 

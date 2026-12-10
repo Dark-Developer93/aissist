@@ -5,7 +5,12 @@ import {
   DEFAULT_LABEL_NAME,
   findSystemLabel,
 } from "../lib/systemData";
-import { getAuthUserId, getReadableLabel } from "../lib/ownership";
+import { isProtectedLabelName } from "../lib/labels";
+import {
+  getAuthUserId,
+  getOwnedUserLabel,
+  getReadableLabel,
+} from "../lib/ownership";
 
 export const getLabels = query({
   args: {},
@@ -71,9 +76,13 @@ export const createALabel = mutation({
     try {
       const userId = await getAuthUserId(ctx);
       if (userId) {
+        const trimmed = name.trim();
+        if (!trimmed) {
+          return null;
+        }
         const newTaskId = await ctx.db.insert("labels", {
           userId,
-          name,
+          name: trimmed,
           type: "user",
         });
         return newTaskId;
@@ -83,6 +92,94 @@ export const createALabel = mutation({
     } catch (err) {
       console.log("Error occurred during createALabel mutation", err);
 
+      return null;
+    }
+  },
+});
+
+export const renameLabel = mutation({
+  args: {
+    labelId: v.id("labels"),
+    name: v.string(),
+  },
+  handler: async (ctx, { labelId, name }) => {
+    try {
+      const userId = await getAuthUserId(ctx);
+      if (!userId) {
+        return null;
+      }
+      const label = await getOwnedUserLabel(ctx, labelId, userId);
+      if (!label) {
+        return null;
+      }
+      const trimmed = name.trim();
+      if (!trimmed) {
+        return null;
+      }
+      await ctx.db.patch(labelId, { name: trimmed });
+      return labelId;
+    } catch (err) {
+      console.log("Error occurred during renameLabel mutation", err);
+      return null;
+    }
+  },
+});
+
+/**
+ * Deletes a user label after moving its todos and sub-todos to the default
+ * system label. Tasks are never deleted. System / default / AI labels are
+ * rejected.
+ */
+export const deleteLabel = mutation({
+  args: {
+    labelId: v.id("labels"),
+  },
+  handler: async (ctx, { labelId }) => {
+    try {
+      const userId = await getAuthUserId(ctx);
+      if (!userId) {
+        return null;
+      }
+      const label = await getOwnedUserLabel(ctx, labelId, userId);
+      if (!label || isProtectedLabelName(label.name)) {
+        return null;
+      }
+
+      const defaultLabel = await findSystemLabel(ctx, DEFAULT_LABEL_NAME);
+      if (!defaultLabel) {
+        return null;
+      }
+      // Never reassign onto the label being deleted.
+      if (defaultLabel._id === labelId) {
+        return null;
+      }
+
+      const [todos, subTodos] = await Promise.all([
+        ctx.db
+          .query("todos")
+          .filter((q) => q.eq(q.field("userId"), userId))
+          .filter((q) => q.eq(q.field("labelId"), labelId))
+          .collect(),
+        ctx.db
+          .query("subTodos")
+          .filter((q) => q.eq(q.field("userId"), userId))
+          .filter((q) => q.eq(q.field("labelId"), labelId))
+          .collect(),
+      ]);
+
+      await Promise.all([
+        ...todos.map((todo) =>
+          ctx.db.patch(todo._id, { labelId: defaultLabel._id }),
+        ),
+        ...subTodos.map((subTodo) =>
+          ctx.db.patch(subTodo._id, { labelId: defaultLabel._id }),
+        ),
+      ]);
+
+      await ctx.db.delete(labelId);
+      return labelId;
+    } catch (err) {
+      console.log("Error occurred during deleteLabel mutation", err);
       return null;
     }
   },

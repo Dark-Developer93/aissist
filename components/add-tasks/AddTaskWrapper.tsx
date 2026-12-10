@@ -13,10 +13,12 @@ import AddTaskInline from "./AddTaskInline";
 const AddTaskWrapper = ({
   parentTask,
   projectId,
+  labelId,
   dueToday = false,
 }: {
   parentTask?: Doc<"todos">;
   projectId?: Id<"projects">;
+  labelId?: Id<"labels">;
   dueToday?: boolean;
 }) => {
   const [showAddTask, setShowAddTask] = useState(false);
@@ -28,6 +30,7 @@ const AddTaskWrapper = ({
         setShowAddTask={setShowAddTask}
         parentTask={parentTask}
         projectId={projectId}
+        labelId={labelId}
         dueToday={dueToday && !isSubTask}
         autoFocus
       />

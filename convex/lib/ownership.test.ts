@@ -4,6 +4,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import {
   getOwnedSubTodo,
   getOwnedTodo,
+  getOwnedUserLabel,
   getOwnedUserPreferences,
   getOwnedUserProject,
   getReadableLabel,
@@ -164,6 +165,18 @@ describe("readable and owned loaders", () => {
     ).toBeNull();
     expect(
       await getOwnedUserProject(ctx, "projects|bob" as Id<"projects">, alice),
+    ).toBeNull();
+  });
+
+  it("only renames or deletes user-owned labels, never system ones", async () => {
+    expect(
+      await getOwnedUserLabel(ctx, "labels|alice" as Id<"labels">, alice),
+    ).toMatchObject({ type: "user" });
+    expect(
+      await getOwnedUserLabel(ctx, "labels|shared" as Id<"labels">, alice),
+    ).toBeNull();
+    expect(
+      await getOwnedUserLabel(ctx, "labels|bob" as Id<"labels">, alice),
     ).toBeNull();
   });
 });

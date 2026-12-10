@@ -85,3 +85,16 @@ export async function getOwnedUserPreferences(
       .unique()) ?? null
   );
 }
+
+/** User-owned label only (not system). Used before rename/delete. */
+export async function getOwnedUserLabel(
+  ctx: DbCtx,
+  labelId: Id<"labels">,
+  userId: Id<"users">,
+): Promise<Doc<"labels"> | null> {
+  const doc = await ctx.db.get(labelId);
+  if (!doc || doc.type !== "user" || !isOwnedBy(doc, userId)) {
+    return null;
+  }
+  return doc;
+}
