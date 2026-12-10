@@ -221,7 +221,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
             </div>
           </div>
           <div className="pl-4 overflow-y-auto">
-            {inCompletedSubtodosByProject.map((task) => (
+            {inCompletedSubtodosByProject.map((task: Doc<"subTodos">) => (
               <Task
                 key={task._id}
                 data={task}
@@ -234,7 +234,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
             <div className="pb-4">
               <AddTaskWrapper parentTask={data} />
             </div>
-            {completedSubtodosByProject.map((task) => (
+            {completedSubtodosByProject.map((task: Doc<"subTodos">) => (
               <Task
                 key={task._id}
                 data={task}
@@ -264,7 +264,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                 <SelectValue placeholder="Select a project" />
               </SelectTrigger>
               <SelectContent>
-                {projects.map((project) => (
+                {projects.map((project: Doc<"projects">) => (
                   <SelectItem key={project._id} value={project._id}>
                     {project.name}
                   </SelectItem>
@@ -350,7 +350,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {labels.map((label) => (
+                {labels.map((label: Doc<"labels">) => (
                   <SelectItem key={label._id} value={label._id}>
                     {label.name}
                   </SelectItem>

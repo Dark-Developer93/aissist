@@ -1,9 +1,9 @@
 import { v } from "convex/values";
 
+import { getStartOfDay, getEndOfDay } from "@/utils/date";
 import { mutation, query, action } from "../_generated/server";
 import { api } from "../_generated/api";
 import { handleUserId } from "../auth";
-import { getStartOfDay, getEndOfDay } from "@/utils/date";
 import { getEmbeddingsWithAI } from "./ai";
 
 export const get = query({
@@ -101,7 +101,7 @@ export const todayTodos = query({
         .filter(
           (q) =>
             q.gte(q.field("dueDate"), todayStart.valueOf()) &&
-            q.lte(todayEnd.valueOf(), q.field("dueDate"))
+            q.lte(todayEnd.valueOf(), q.field("dueDate")),
         )
         .collect();
     }
@@ -192,7 +192,7 @@ export const createATodo = mutation({
   },
   handler: async (
     ctx,
-    { taskName, description, priority, dueDate, projectId, labelId, embedding }
+    { taskName, description, priority, dueDate, projectId, labelId, embedding },
   ) => {
     try {
       const userId = await handleUserId(ctx);
@@ -232,7 +232,7 @@ export const updateTodo = mutation({
   },
   handler: async (
     ctx,
-    { taskId, taskName, description, priority, dueDate, projectId, labelId }
+    { taskId, taskName, description, priority, dueDate, projectId, labelId },
   ) => {
     try {
       const userId = await handleUserId(ctx);
@@ -268,7 +268,7 @@ export const createTodoAndEmbeddings = action({
   },
   handler: async (
     ctx,
-    { taskName, description, priority, dueDate, projectId, labelId }
+    { taskName, description, priority, dueDate, projectId, labelId },
   ) => {
     const embedding = await getEmbeddingsWithAI(taskName);
     await ctx.runMutation(api.queries.todos.createATodo, {
@@ -307,6 +307,24 @@ export const groupTodosByDate = query({
   },
 });
 
+export const getTodosByIds = query({
+  args: {
+    ids: v.array(v.id("todos")),
+  },
+  handler: async (ctx, { ids }) => {
+    const userId = await handleUserId(ctx);
+    if (!userId) {
+      return [];
+    }
+
+    const docs = await Promise.all(ids.map((id) => ctx.db.get(id)));
+    return docs.filter(
+      (doc): doc is NonNullable<typeof doc> =>
+        doc !== null && doc.userId === userId,
+    );
+  },
+});
+
 export const deleteATodo = mutation({
   args: {
     taskId: v.id("todos"),
@@ -316,7 +334,7 @@ export const deleteATodo = mutation({
       const userId = await handleUserId(ctx);
       if (userId) {
         const deletedTaskId = await ctx.db.delete(taskId);
-        //query todos and map through them and delete
+        // query todos and map through them and delete
 
         return deletedTaskId;
       }
