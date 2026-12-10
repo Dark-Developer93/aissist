@@ -1,5 +1,7 @@
 import { ReactNode } from "react";
 
+import AppBreadcrumb from "@/components/nav/AppBreadcrumb";
+import type { DetailCrumb } from "@/lib/navigation/taskOrigin";
 import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
@@ -7,6 +9,7 @@ interface PageHeaderProps {
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  breadcrumbs?: DetailCrumb[];
   className?: string;
 }
 
@@ -16,6 +19,7 @@ export function PageHeader({
   title,
   description,
   actions,
+  breadcrumbs,
   className,
 }: PageHeaderProps) {
   return (
@@ -26,6 +30,9 @@ export function PageHeader({
       )}
     >
       <div className="min-w-0 space-y-1.5">
+        {breadcrumbs && breadcrumbs.length > 0 ? (
+          <AppBreadcrumb crumbs={breadcrumbs} className="mb-1" />
+        ) : null}
         {eyebrow ? <p className="text-eyebrow">{eyebrow}</p> : null}
         <h1 className="font-display text-2xl font-semibold tracking-tight text-brand-ink md:text-3xl">
           {title}
