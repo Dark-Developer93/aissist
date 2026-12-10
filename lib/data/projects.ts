@@ -4,6 +4,7 @@ import type { AppDb } from "@/db/client";
 import { projects, todos } from "@/db/schema";
 import { createId } from "@/lib/ids";
 
+import { deleteOwnedSubTodosForProject } from "./lifecycle";
 import {
   getOwnedUserProject,
   getReadableProject,
@@ -58,6 +59,7 @@ export async function deleteProject(
 ): Promise<string | null> {
   const project = await getOwnedUserProject(db, projectId, userId);
   if (!project) return null;
+  await deleteOwnedSubTodosForProject(db, projectId, userId);
   await db.delete(projects).where(eq(projects.id, projectId));
   return projectId;
 }

@@ -6,6 +6,7 @@ import {
   listSubTodosByParentId,
 } from "@/lib/data/subTodos";
 import { trackedEmbed } from "@/lib/ai/tracking";
+import { checkSoftRateLimit } from "@/lib/data/aiCalls";
 
 export const runtime = "nodejs";
 
@@ -51,17 +52,20 @@ export async function POST(request: Request) {
 
     let embedding: number[] | undefined;
     if (body.withEmbedding !== false) {
-      try {
-        embedding = await trackedEmbed(
-          db,
-          { userId, feature: "embedding" },
-          body.taskName,
-        );
-      } catch (error) {
-        console.error(
-          "Embedding failed; creating sub-todo without vector",
-          error,
-        );
+      const limited = await checkSoftRateLimit(db, userId);
+      if (!limited) {
+        try {
+          embedding = await trackedEmbed(
+            db,
+            { userId, feature: "embedding" },
+            body.taskName,
+          );
+        } catch (error) {
+          console.error(
+            "Embedding failed; creating sub-todo without vector",
+            error,
+          );
+        }
       }
     }
 

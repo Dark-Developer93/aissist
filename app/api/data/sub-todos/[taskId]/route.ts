@@ -1,5 +1,10 @@
 import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
-import { deleteSubTodo, setSubTodoCompleted } from "@/lib/data/subTodos";
+import { refreshTitleEmbedding } from "@/lib/data/lifecycle";
+import {
+  deleteSubTodo,
+  setSubTodoCompleted,
+  updateSubTodo,
+} from "@/lib/data/subTodos";
 
 export const runtime = "nodejs";
 
@@ -7,18 +12,62 @@ type Params = { params: { taskId: string } };
 
 export async function PATCH(request: Request, { params }: Params) {
   return withAuthedDb(request, async (db, userId) => {
-    const body = await readJsonBody<{ isCompleted?: boolean }>(request);
-    if (typeof body.isCompleted !== "boolean") {
-      return jsonError("isCompleted is required", 400);
+    const body = await readJsonBody<{
+      isCompleted?: boolean;
+      taskName?: string;
+      description?: string;
+      priority?: number;
+      dueDate?: number;
+      projectId?: string;
+      labelId?: string;
+      parentId?: string;
+    }>(request);
+
+    if (typeof body.isCompleted === "boolean") {
+      const id = await setSubTodoCompleted(
+        db,
+        userId,
+        params.taskId,
+        body.isCompleted,
+      );
+      if (!id) return jsonError("Not found", 404);
+      return jsonOk({ id });
     }
-    const id = await setSubTodoCompleted(
-      db,
-      userId,
-      params.taskId,
-      body.isCompleted,
-    );
-    if (!id) return jsonError("Not found", 404);
-    return jsonOk({ id });
+
+    if (
+      !body.taskName ||
+      body.priority === undefined ||
+      body.dueDate === undefined ||
+      !body.projectId ||
+      !body.labelId ||
+      !body.parentId
+    ) {
+      return jsonError("Missing required fields", 400);
+    }
+
+    const result = await updateSubTodo(db, userId, {
+      taskId: params.taskId,
+      taskName: body.taskName,
+      description: body.description,
+      priority: body.priority,
+      dueDate: body.dueDate,
+      projectId: body.projectId,
+      labelId: body.labelId,
+      parentId: body.parentId,
+    });
+    if (!result) return jsonError("Not found", 404);
+
+    if (result.renamed) {
+      await refreshTitleEmbedding(
+        db,
+        userId,
+        "subtask",
+        result.id,
+        body.taskName,
+      );
+    }
+
+    return jsonOk({ id: result.id, renamed: result.renamed });
   });
 }
 

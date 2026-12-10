@@ -1,4 +1,5 @@
 import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
+import { refreshTitleEmbedding } from "@/lib/data/lifecycle";
 import { deleteTodo, setTodoCompleted, updateTodo } from "@/lib/data/todos";
 
 export const runtime = "nodejs";
@@ -38,7 +39,7 @@ export async function PATCH(request: Request, { params }: Params) {
       return jsonError("Missing required fields", 400);
     }
 
-    const id = await updateTodo(db, userId, {
+    const result = await updateTodo(db, userId, {
       taskId: params.taskId,
       taskName: body.taskName,
       description: body.description,
@@ -47,8 +48,13 @@ export async function PATCH(request: Request, { params }: Params) {
       projectId: body.projectId,
       labelId: body.labelId,
     });
-    if (!id) return jsonError("Not found", 404);
-    return jsonOk({ id });
+    if (!result) return jsonError("Not found", 404);
+
+    if (result.renamed) {
+      await refreshTitleEmbedding(db, userId, "task", result.id, body.taskName);
+    }
+
+    return jsonOk({ id: result.id, renamed: result.renamed });
   });
 }
 

@@ -53,17 +53,29 @@ export async function countRecentAiCalls(
   };
 }
 
+/** Soft check — returns retry info when over budget, else null. */
+export async function checkSoftRateLimit(
+  db: AppDb,
+  userId: string,
+): Promise<{ retryAfterSeconds: number } | null> {
+  const { count: n, oldest } = await countRecentAiCalls(db, userId);
+  if (!shouldRateLimit(n, oldest) || oldest === null) {
+    return null;
+  }
+  return { retryAfterSeconds: retryAfterSeconds(oldest, Date.now()) };
+}
+
 export async function assertNotRateLimited(
   db: AppDb,
   userId: string,
 ): Promise<void> {
-  const { count: n, oldest } = await countRecentAiCalls(db, userId);
-  if (shouldRateLimit(n, oldest) && oldest !== null) {
-    const retry = retryAfterSeconds(oldest, Date.now());
+  const limited = await checkSoftRateLimit(db, userId);
+  if (limited) {
     const error = new Error(
-      `AI rate limited. Retry in ${retry}s (limit ${AI_GENERATIONS_PER_MINUTE}/min).`,
+      `AI rate limited. Retry in ${limited.retryAfterSeconds}s (limit ${AI_GENERATIONS_PER_MINUTE}/min).`,
     );
-    (error as Error & { retryAfterSeconds?: number }).retryAfterSeconds = retry;
+    (error as Error & { retryAfterSeconds?: number }).retryAfterSeconds =
+      limited.retryAfterSeconds;
     throw error;
   }
 }

@@ -14,6 +14,7 @@ import {
   listTodosByProjectId,
 } from "@/lib/data/todos";
 import { trackedEmbed } from "@/lib/ai/tracking";
+import { checkSoftRateLimit } from "@/lib/data/aiCalls";
 
 export const runtime = "nodejs";
 
@@ -90,16 +91,24 @@ export async function POST(request: Request) {
       return jsonError("Missing required fields", 400);
     }
 
+    // Soft-skip embedding when over the shared Gemini budget so the task
+    // still saves; cron / rename refresh will backfill later.
     let embedding: number[] | undefined;
     if (body.withEmbedding !== false) {
-      try {
-        embedding = await trackedEmbed(
-          db,
-          { userId, feature: "embedding" },
-          body.taskName,
-        );
-      } catch (error) {
-        console.error("Embedding failed; creating todo without vector", error);
+      const limited = await checkSoftRateLimit(db, userId);
+      if (!limited) {
+        try {
+          embedding = await trackedEmbed(
+            db,
+            { userId, feature: "embedding" },
+            body.taskName,
+          );
+        } catch (error) {
+          console.error(
+            "Embedding failed; creating todo without vector",
+            error,
+          );
+        }
       }
     }
 

@@ -34,7 +34,7 @@ Convex providers and `convex/` stay mounted so production keeps working.
 
 ## Schema summary (Postgres)
 
-**Auth (Better Auth):** `user` (with `plan` default `free`), `session`, `account`, `verification`, `rate_limit`.
+**Auth (Better Auth):** `user` (with `plan` default `free`, plus admin-ready `role` / `banned` / `banReason` / `banExpires`), `session` (optional `impersonatedBy`), `account`, `verification`, `rate_limit`.
 
 **App:** `projects`, `labels`, `todos` (embedding `vector(1536)` + HNSW cosine), `sub_todos`, `user_preferences`, `ai_calls`, `model_prices`, `ai_usage_monthly`.
 
@@ -44,7 +44,7 @@ See `.env.example`. Critical for Neon path:
 
 - `DATABASE_URL` / `DATABASE_URL_UNPOOLED` — **required at request time**; build may use a placeholder, runtime must fail loudly without a real URL
 - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`
-- `EMAIL_SERVER_*`, `EMAIL_FROM`
+- `EMAIL_SERVER_*`, `EMAIL_FROM` (default documented: `aissist <aissist@wemaad.net>`)
 - `CRON_SECRET` — Bearer token for `/api/cron/*`
 - `NEXT_PUBLIC_DATA_BACKEND=neon` — opt into the Drizzle client path
 - `GOOGLE_CLIENT_*` — unused by Better Auth; kept for Convex NextAuth

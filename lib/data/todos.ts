@@ -6,6 +6,7 @@ import { createId } from "@/lib/ids";
 import { sortByPlanOrder } from "@/convex/lib/smart/planOrder";
 import { groupUpcomingTodos, resolveTodayBounds } from "@/convex/lib/dates";
 
+import { deleteOwnedSubTodosForParent } from "./lifecycle";
 import {
   getOwnedTodo,
   getReadableLabel,
@@ -197,7 +198,7 @@ export async function updateTodo(
   db: AppDb,
   userId: string,
   input: UpdateTodoInput,
-): Promise<string | null> {
+): Promise<{ id: string; renamed: boolean } | null> {
   const existing = await getOwnedTodo(db, input.taskId, userId);
   if (!existing) return null;
   const [project, label] = await Promise.all([
@@ -206,6 +207,7 @@ export async function updateTodo(
   ]);
   if (!project || !label) return null;
 
+  const renamed = existing.taskName !== input.taskName;
   await db
     .update(todos)
     .set({
@@ -216,10 +218,10 @@ export async function updateTodo(
       projectId: input.projectId,
       labelId: input.labelId,
       updatedAt: new Date(),
-      embedding: null,
+      ...(renamed ? { embedding: null } : {}),
     })
     .where(eq(todos.id, input.taskId));
-  return input.taskId;
+  return { id: input.taskId, renamed };
 }
 
 export async function setTodoCompleted(
@@ -244,6 +246,7 @@ export async function deleteTodo(
 ): Promise<string | null> {
   const existing = await getOwnedTodo(db, taskId, userId);
   if (!existing) return null;
+  await deleteOwnedSubTodosForParent(db, taskId, userId);
   await db.delete(todos).where(eq(todos.id, taskId));
   return taskId;
 }

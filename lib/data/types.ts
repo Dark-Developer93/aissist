@@ -72,3 +72,7 @@ export type UpdateTodoInput = {
 export type CreateSubTodoInput = CreateTodoInput & {
   parentId: string;
 };
+
+export type UpdateSubTodoInput = UpdateTodoInput & {
+  parentId: string;
+};

@@ -11,7 +11,11 @@ import {
   getReadableProject,
 } from "./ownership";
 import { serializeSubTodo } from "./serialize";
-import type { CreateSubTodoInput, SubTodoDto } from "./types";
+import type {
+  CreateSubTodoInput,
+  SubTodoDto,
+  UpdateSubTodoInput,
+} from "./types";
 
 export async function listSubTodos(
   db: AppDb,
@@ -99,6 +103,37 @@ export async function createSubTodo(
     embedding: input.embedding ?? null,
   });
   return id;
+}
+
+export async function updateSubTodo(
+  db: AppDb,
+  userId: string,
+  input: UpdateSubTodoInput,
+): Promise<{ id: string; renamed: boolean } | null> {
+  const [existing, parent, project, label] = await Promise.all([
+    getOwnedSubTodo(db, input.taskId, userId),
+    getOwnedTodo(db, input.parentId, userId),
+    getReadableProject(db, input.projectId, userId),
+    getReadableLabel(db, input.labelId, userId),
+  ]);
+  if (!existing || !parent || !project || !label) return null;
+
+  const renamed = existing.taskName !== input.taskName;
+  await db
+    .update(subTodos)
+    .set({
+      taskName: input.taskName,
+      description: input.description,
+      priority: input.priority,
+      dueDate: new Date(input.dueDate),
+      projectId: input.projectId,
+      labelId: input.labelId,
+      parentId: input.parentId,
+      updatedAt: new Date(),
+      ...(renamed ? { embedding: null } : {}),
+    })
+    .where(eq(subTodos.id, input.taskId));
+  return { id: input.taskId, renamed };
 }
 
 export async function setSubTodoCompleted(

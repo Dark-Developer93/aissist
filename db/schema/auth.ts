@@ -29,6 +29,14 @@ export const user = pgTable("user", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
   /** Optional SaaS plan; missing / default means free. */
   plan: userPlanEnum("plan").notNull().default("free"),
+  /**
+   * Better Auth admin plugin fields (leave in place for the upcoming
+   * admin dashboard branch). Default role is `user`.
+   */
+  role: text("role").notNull().default("user"),
+  banned: boolean("banned").notNull().default(false),
+  banReason: text("ban_reason"),
+  banExpires: timestamp("ban_expires", { withTimezone: true }),
 });
 
 export const session = pgTable("session", {
@@ -42,6 +50,8 @@ export const session = pgTable("session", {
   userId: text("user_id")
     .notNull()
     .references(() => user.id, { onDelete: "cascade" }),
+  /** Set when an admin impersonates this session (Better Auth admin). */
+  impersonatedBy: text("impersonated_by"),
 });
 
 export const account = pgTable("account", {
