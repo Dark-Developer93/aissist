@@ -11,6 +11,12 @@ import clsx from "clsx";
 import type { AiCallStats } from "@/convex/lib/aiStats";
 import type { AiCallStatus, AiFeature } from "@/convex/lib/aiCallSchema";
 
+export interface ActivityUser {
+  userId: string;
+  email: string;
+  name?: string;
+}
+
 export interface ActivityRow {
   _id: string;
   _creationTime: number;
@@ -24,6 +30,7 @@ export interface ActivityRow {
   latencyMs: number;
   inputTokens?: number;
   outputTokens?: number;
+  user: ActivityUser;
 }
 
 export interface ActivityStats {
@@ -31,6 +38,7 @@ export interface ActivityStats {
   overall: AiCallStats;
   byFeature: (AiCallStats & { feature: AiFeature })[];
   truncated: boolean;
+  users: number;
 }
 
 export const FEATURE_LABELS: Record<AiFeature, string> = {
@@ -100,22 +108,51 @@ const STATUS_LABELS: Record<AiCallStatus, string> = {
 const ActivityDashboard = ({
   stats,
   rows,
+  users,
+  selectedUserId,
+  onSelectUser,
 }: {
   stats: ActivityStats | null | undefined;
   rows: ActivityRow[] | undefined;
+  users: ActivityUser[];
+  selectedUserId: string | null;
+  onSelectUser: (userId: string | null) => void;
 }) => {
+  const selected = users.find((user) => user.userId === selectedUserId);
   const overall = stats?.overall;
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-2xl font-semibold text-brand-ink">
+        <h1 className="flex flex-wrap items-center gap-2 font-display text-2xl font-semibold text-brand-ink">
           AI activity
+          <span className="rounded-full border border-brand-accent/50 bg-brand-accent/15 px-2 py-0.5 font-sans text-[11px] font-medium uppercase tracking-wide text-brand-accentDark">
+            Admin only
+          </span>
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-brand-muted">
-          Every Gemini call made for you: which model answered, retries and
-          fallbacks, latency and tokens. Only metadata is stored, never your
-          prompts or task text.
+          Every Gemini call made by {selected ? selected.email : "every user"}:
+          which model answered, retries and fallbacks, latency and tokens. Only
+          metadata is stored, never prompts or task text.
         </p>
+        <label
+          htmlFor="activity-user-filter"
+          className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium text-brand-muted"
+        >
+          <span>User</span>
+          <select
+            id="activity-user-filter"
+            value={selectedUserId ?? ""}
+            onChange={(event) => onSelectUser(event.target.value || null)}
+            className="h-9 max-w-full rounded-md border border-brand-ink/15 bg-brand-paper px-2 text-sm text-brand-ink focus:border-brand-accent focus:outline-none focus:ring-2 focus:ring-brand-accent/30"
+          >
+            <option value="">All users</option>
+            {users.map((user) => (
+              <option key={user.userId} value={user.userId}>
+                {user.email}
+              </option>
+            ))}
+          </select>
+        </label>
       </header>
 
       <section
@@ -126,7 +163,11 @@ const ActivityDashboard = ({
             icon={<Activity aria-hidden className="h-3.5 w-3.5" />}
             label="Calls"
             value={overall ? String(overall.count) : "–"}
-            hint={`Last ${stats?.windowDays ?? 30} days${stats?.truncated ? " (latest 2,000)" : ""}`}
+            hint={`Last ${stats?.windowDays ?? 30} days${
+              stats && !selected
+                ? ` · ${stats.users} user${stats.users === 1 ? "" : "s"}`
+                : ""
+            }${stats?.truncated ? " (latest 2,000)" : ""}`}
           />
           <StatCard
             icon={<Timer aria-hidden className="h-3.5 w-3.5" />}
@@ -226,6 +267,9 @@ const ActivityDashboard = ({
                   <p className="mt-1 break-all font-mono text-brand-muted">
                     {row.model}
                   </p>
+                  <p className="mt-1 break-all text-brand-ink">
+                    {row.user.email}
+                  </p>
                   <p className="mt-1 text-brand-muted">
                     {time(row._creationTime)} · {ms(row.latencyMs)} ·{" "}
                     {row.attempts} attempt
@@ -244,6 +288,9 @@ const ActivityDashboard = ({
                   <tr>
                     <th scope="col" className="px-3 py-2 font-medium">
                       Time
+                    </th>
+                    <th scope="col" className="px-3 py-2 font-medium">
+                      User
                     </th>
                     <th scope="col" className="px-3 py-2 font-medium">
                       Feature
@@ -282,6 +329,12 @@ const ActivityDashboard = ({
                     >
                       <td className="whitespace-nowrap px-3 py-2 text-brand-muted">
                         {time(row._creationTime)}
+                      </td>
+                      <td
+                        className="max-w-[14rem] truncate px-3 py-2 text-brand-ink"
+                        title={row.user.email}
+                      >
+                        {row.user.email}
                       </td>
                       <td className="px-3 py-2 text-brand-ink">
                         {FEATURE_LABELS[row.feature]}

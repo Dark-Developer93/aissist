@@ -1,4 +1,5 @@
 import Link from "next/link";
+
 import { CheckCircle2, Menu } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import {
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import UserProfile from "@/components/user-profile/UserProfile";
 import SearchForm from "@/components/nav/SearchForm";
-import { primaryItems } from "@/utils";
+import PrimaryNavList from "@/components/nav/PrimaryNavList";
 
 const MobileNav = ({
   navTitle = "",
@@ -38,16 +39,10 @@ const MobileNav = ({
           <SheetContent side="left" className="flex flex-col">
             <nav className="grid gap-2 text-lg font-medium">
               <UserProfile />
-              {primaryItems.map((item) => (
-                <Link
-                  href={item.href}
-                  className="mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 hover:text-foreground"
-                  key={item._id}
-                >
-                  <item.navicon className="h-5 w-5" />
-                  {item.label}
-                </Link>
-              ))}
+              <PrimaryNavList
+                linkClassName="mx-[-0.65rem] flex items-center gap-4 rounded-xl px-3 py-2 hover:text-foreground"
+                iconClassName="h-5 w-5"
+              />
             </nav>
             <div className="mt-auto">
               <Card>
