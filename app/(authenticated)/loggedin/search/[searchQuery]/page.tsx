@@ -11,36 +11,60 @@ import Todos from "@/components/todos/Todos";
 import { api } from "@/convex/_generated/api";
 import { Doc } from "@/convex/_generated/dataModel";
 
+type SearchStatus = "idle" | "loading" | "done" | "error";
+
+/** Route params arrive URL-encoded ("buy%20milk"); decode them safely. */
+function decodeSearchParam(value: string | undefined): string {
+  if (!value) {
+    return "";
+  }
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 const SearchResults = () => {
-  const { searchQuery } = useParams<{ searchQuery: string }>();
+  const params = useParams<{ searchQuery: string }>();
+  const searchQuery = decodeSearchParam(params?.searchQuery);
 
   const [searchResults, setSearchResults] = useState<Doc<"todos">[]>([]);
-  const [searchInProgress, setSearchInProgress] = useState(false);
+  const [status, setStatus] = useState<SearchStatus>("idle");
 
   const vectorSearch = useAction(api.queries.search.searchTasks);
 
-  console.log({ searchQuery });
-
   useEffect(() => {
-    const handleSearch = async () => {
+    if (!searchQuery.trim()) {
       setSearchResults([]);
-
-      setSearchInProgress(true);
-      try {
-        const results = await vectorSearch({
-          query: searchQuery,
-        });
-
-        setSearchResults(results);
-      } finally {
-        setSearchInProgress(false);
-      }
-    };
-
-    if (searchQuery) {
-      handleSearch();
+      setStatus("idle");
+      return undefined;
     }
+
+    // Ignore results from a search that was superseded by a newer query.
+    let isCurrent = true;
+    setSearchResults([]);
+    setStatus("loading");
+
+    vectorSearch({ query: searchQuery })
+      .then((results) => {
+        if (isCurrent) {
+          setSearchResults(results);
+          setStatus("done");
+        }
+      })
+      .catch(() => {
+        if (isCurrent) {
+          setStatus("error");
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
   }, [searchQuery, vectorSearch]);
+
+  const openResults = searchResults.filter((item) => !item.isCompleted);
 
   return (
     <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
@@ -51,24 +75,29 @@ const SearchResults = () => {
           <div className="xl:px-40">
             <div className="flex items-center justify-between">
               <h1 className="text-lg font-semibold md:text-2xl">
-                Search Results for{" "}
-                <span>
-                  {`"`}
-                  {decodeURI(searchQuery)}
-                  {`"`}
-                </span>
+                Search results for <span>&ldquo;{searchQuery}&rdquo;</span>
               </h1>
             </div>
 
             <div className="flex flex-col gap-1 py-4">
-              {searchInProgress && searchResults.length > 0 ? (
-                <Loader2 className="h-12 w-12 text-primary animate-spin" />
-              ) : (
-                <Todos
-                  items={searchResults.filter(
-                    (item) => item.isCompleted === false
-                  )}
-                />
+              {status === "loading" && (
+                <div className="flex items-center gap-2 text-sm text-foreground/70">
+                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                  Searching your tasks
+                </div>
+              )}
+              {status === "error" && (
+                <p className="text-sm text-destructive">
+                  Search is unavailable right now. Please try again in a moment.
+                </p>
+              )}
+              {status === "done" && openResults.length === 0 && (
+                <p className="text-sm text-foreground/70">
+                  No open tasks match this search.
+                </p>
+              )}
+              {status === "done" && openResults.length > 0 && (
+                <Todos items={openResults} />
               )}
             </div>
           </div>
