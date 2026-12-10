@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   check:
-    name: Typecheck, lint and build
+    name: Typecheck, lint, test and build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Placeholder values so auth.ts and the Convex client can be imported
@@ -54,6 +54,9 @@ jobs:
 
       - name: Lint
         run: yarn next lint
+
+      - name: Unit tests
+        run: yarn test
 
       - name: Build
         run: yarn build
