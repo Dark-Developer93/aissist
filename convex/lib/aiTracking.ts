@@ -84,7 +84,8 @@ export async function trackedEmbed(
 
 /**
  * Returns how long to wait when the user has used up their per-minute
- * share of generations, or null when they can go ahead.
+ * share of Gemini calls (generate + embed), or null when they can go ahead.
+ * Used by /ai/chat, /ai/capture, suggest-missing-tasks, and search.
  */
 export async function checkRateLimit(
   ctx: Ctx,

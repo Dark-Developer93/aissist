@@ -2,13 +2,19 @@ import { v } from "convex/values";
 
 import { mutation, query, action } from "../_generated/server";
 import { api } from "../_generated/api";
-import { handleUserId } from "../auth";
 import { trackedEmbed } from "../lib/aiTracking";
+import {
+  getAuthUserId,
+  getOwnedSubTodo,
+  getOwnedTodo,
+  getReadableLabel,
+  getReadableProject,
+} from "../lib/ownership";
 
 export const get = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (userId) {
       return await ctx.db
         .query("subTodos")
@@ -24,7 +30,7 @@ export const getSubTodosByParentId = query({
     parentId: v.id("todos"),
   },
   handler: async (ctx, { parentId }) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (userId) {
       return await ctx.db
         .query("subTodos")
@@ -39,16 +45,32 @@ export const getSubTodosByParentId = query({
 export const checkASubTodo = mutation({
   args: { taskId: v.id("subTodos") },
   handler: async (ctx, { taskId }) => {
-    const newTaskId = await ctx.db.patch(taskId, { isCompleted: true });
-    return newTaskId;
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return null;
+    }
+    const subTodo = await getOwnedSubTodo(ctx, taskId, userId);
+    if (!subTodo) {
+      return null;
+    }
+    await ctx.db.patch(taskId, { isCompleted: true });
+    return taskId;
   },
 });
 
 export const unCheckASubTodo = mutation({
   args: { taskId: v.id("subTodos") },
   handler: async (ctx, { taskId }) => {
-    const newTaskId = await ctx.db.patch(taskId, { isCompleted: false });
-    return newTaskId;
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return null;
+    }
+    const subTodo = await getOwnedSubTodo(ctx, taskId, userId);
+    if (!subTodo) {
+      return null;
+    }
+    await ctx.db.patch(taskId, { isCompleted: false });
+    return taskId;
   },
 });
 
@@ -77,23 +99,31 @@ export const createASubTodo = mutation({
     },
   ) => {
     try {
-      const userId = await handleUserId(ctx);
-      if (userId) {
-        const newTaskId = await ctx.db.insert("subTodos", {
-          userId,
-          parentId,
-          taskName,
-          description,
-          priority,
-          dueDate,
-          projectId,
-          labelId,
-          isCompleted: false,
-          embedding,
-        });
-        return newTaskId;
+      const userId = await getAuthUserId(ctx);
+      if (!userId) {
+        return null;
       }
-      return null;
+      const [parent, project, label] = await Promise.all([
+        getOwnedTodo(ctx, parentId, userId),
+        getReadableProject(ctx, projectId, userId),
+        getReadableLabel(ctx, labelId, userId),
+      ]);
+      if (!parent || !project || !label) {
+        return null;
+      }
+      const newTaskId = await ctx.db.insert("subTodos", {
+        userId,
+        parentId,
+        taskName,
+        description,
+        priority,
+        dueDate,
+        projectId,
+        labelId,
+        isCompleted: false,
+        embedding,
+      });
+      return newTaskId;
     } catch (err) {
       console.log("Error occurred during createASubTodo mutation", err);
 
@@ -127,21 +157,29 @@ export const updateSubTodo = mutation({
     },
   ) => {
     try {
-      const userId = await handleUserId(ctx);
-      if (userId) {
-        const newSubTaskId = await ctx.db.patch(taskId, {
-          taskName,
-          description,
-          priority,
-          dueDate,
-          projectId,
-          parentId,
-          labelId,
-        });
-        return newSubTaskId;
+      const userId = await getAuthUserId(ctx);
+      if (!userId) {
+        return null;
       }
-
-      return null;
+      const [subTodo, parent, project, label] = await Promise.all([
+        getOwnedSubTodo(ctx, taskId, userId),
+        getOwnedTodo(ctx, parentId, userId),
+        getReadableProject(ctx, projectId, userId),
+        getReadableLabel(ctx, labelId, userId),
+      ]);
+      if (!subTodo || !parent || !project || !label) {
+        return null;
+      }
+      await ctx.db.patch(taskId, {
+        taskName,
+        description,
+        priority,
+        dueDate,
+        projectId,
+        parentId,
+        labelId,
+      });
+      return taskId;
     } catch (err) {
       console.log("Error occurred during updateSubTodo mutation", err);
 
@@ -164,7 +202,7 @@ export const createSubTodoAndEmbeddings = action({
     ctx,
     { taskName, description, priority, dueDate, projectId, labelId, parentId },
   ) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     // Embeddings are only logged for signed-in users; the mutation below
     // ignores anonymous calls anyway.
     const embedding = userId
@@ -188,7 +226,7 @@ export const completedSubTodos = query({
     parentId: v.id("todos"),
   },
   handler: async (ctx, { parentId }) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (userId) {
       const todos = await ctx.db
         .query("subTodos")
@@ -208,17 +246,16 @@ export const inCompleteSubTodos = query({
     parentId: v.id("todos"),
   },
   handler: async (ctx, { parentId }) => {
-    const userId = await handleUserId(ctx);
-    // if (userId) {
-    const todos = await ctx.db
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return [];
+    }
+    return await ctx.db
       .query("subTodos")
       .filter((q) => q.eq(q.field("userId"), userId))
       .filter((q) => q.eq(q.field("parentId"), parentId))
       .filter((q) => q.eq(q.field("isCompleted"), false))
       .collect();
-    return todos;
-    // }
-    // return [];
   },
 });
 
@@ -228,14 +265,17 @@ export const deleteASubTodo = mutation({
   },
   handler: async (ctx, { taskId }) => {
     try {
-      const userId = await handleUserId(ctx);
-      if (userId) {
-        await ctx.db.delete(taskId);
-        // Return the id so callers can tell success (id) from failure (null).
-        return taskId;
+      const userId = await getAuthUserId(ctx);
+      if (!userId) {
+        return null;
       }
-
-      return null;
+      const subTodo = await getOwnedSubTodo(ctx, taskId, userId);
+      if (!subTodo) {
+        return null;
+      }
+      await ctx.db.delete(taskId);
+      // Return the id so callers can tell success (id) from failure (null).
+      return taskId;
     } catch (err) {
       console.log("Error occurred during deleteASubTodo mutation", err);
 

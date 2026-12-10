@@ -19,7 +19,11 @@ export const record = internalMutation({
   },
 });
 
-/** Generation calls the user made since `sinceMs` (for the rate limiter). */
+/**
+ * Gemini calls (generate + embed) the user made since `sinceMs`. Used by the
+ * shared free-tier rate limiter so search/suggest count toward the same
+ * budget as /ai/chat and /ai/capture.
+ */
 export const generationWindow = internalQuery({
   args: { userId: v.id("users"), sinceMs: v.number() },
   handler: async (ctx, { userId, sinceMs }) => {
@@ -29,10 +33,9 @@ export const generationWindow = internalQuery({
         q.eq("userId", userId).gt("_creationTime", sinceMs),
       )
       .collect();
-    const generations = rows.filter((row) => row.operation === "generate");
     return {
-      count: generations.length,
-      oldest: generations[0]?._creationTime ?? null,
+      count: rows.length,
+      oldest: rows[0]?._creationTime ?? null,
     };
   },
 });
