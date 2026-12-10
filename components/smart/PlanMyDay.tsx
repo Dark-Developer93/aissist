@@ -25,78 +25,21 @@ interface PlanResult {
   aiNote: string | null;
 }
 
-export default function PlanMyDay() {
-  const { toast } = useToast();
-  const neon = isNeonDataBackend();
-  const propose = useAction(api.smart.planDay.propose);
-  const accept = useMutation(api.smart.planDay.accept);
-  const [loading, setLoading] = useState(false);
-  const [accepting, setAccepting] = useState(false);
-  const [plan, setPlan] = useState<PlanResult | null>(null);
-
-  const run = async () => {
-    setLoading(true);
-    try {
-      const result = neon
-        ? ((await neonApi.ai.planDay({
-            tzOffsetMinutes: new Date().getTimezoneOffset(),
-            limit: 8,
-            useAi: true,
-          })) as PlanResult & { items: PlanItem[] })
-        : await propose({
-            tzOffsetMinutes: new Date().getTimezoneOffset(),
-            limit: 8,
-            useAi: true,
-          });
-      setPlan({
-        items: result.items,
-        summary: result.summary,
-        aiNote: result.aiNote,
-      });
-      if (result.items.length === 0) {
-        toast({ title: "No open tasks to plan", duration: 3000 });
-      }
-    } catch {
-      toast({
-        title: "Couldn't plan your day. Try again shortly.",
-        duration: 4000,
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const onAccept = async () => {
-    if (!plan?.items.length) return;
-    setAccepting(true);
-    try {
-      if (neon) {
-        await neonApi.ai.acceptPlan(plan.items.map((item) => item.id));
-        toast({
-          title: `Scheduled ${plan.items.length} task${plan.items.length === 1 ? "" : "s"} for today`,
-          duration: 3000,
-        });
-      } else {
-        const { updated } = await accept({
-          taskIds: plan.items.map((item) => item.id),
-          tzOffsetMinutes: new Date().getTimezoneOffset(),
-        });
-        toast({
-          title: `Scheduled ${updated} task${updated === 1 ? "" : "s"} for today`,
-          duration: 3000,
-        });
-      }
-      setPlan(null);
-    } catch {
-      toast({
-        title: "Couldn't apply the plan",
-        duration: 3000,
-      });
-    } finally {
-      setAccepting(false);
-    }
-  };
-
+function PlanMyDayView({
+  loading,
+  accepting,
+  plan,
+  onRun,
+  onAccept,
+  onDismiss,
+}: {
+  loading: boolean;
+  accepting: boolean;
+  plan: PlanResult | null;
+  onRun: () => void;
+  onAccept: () => void;
+  onDismiss: () => void;
+}) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -104,7 +47,7 @@ export default function PlanMyDay() {
           type="button"
           variant="outline"
           size="sm"
-          onClick={run}
+          onClick={onRun}
           disabled={loading}
           className="gap-2 border-brand-ink/15 bg-brand-paper hover:bg-brand-ink/5"
         >
@@ -120,7 +63,7 @@ export default function PlanMyDay() {
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => setPlan(null)}
+            onClick={onDismiss}
             className="text-brand-muted hover:text-brand-ink"
           >
             Dismiss
@@ -181,4 +124,142 @@ export default function PlanMyDay() {
       )}
     </div>
   );
+}
+
+function PlanMyDayConvex() {
+  const { toast } = useToast();
+  const propose = useAction(api.smart.planDay.propose);
+  const accept = useMutation(api.smart.planDay.accept);
+  const [loading, setLoading] = useState(false);
+  const [accepting, setAccepting] = useState(false);
+  const [plan, setPlan] = useState<PlanResult | null>(null);
+
+  const run = async () => {
+    setLoading(true);
+    try {
+      const result = await propose({
+        tzOffsetMinutes: new Date().getTimezoneOffset(),
+        limit: 8,
+        useAi: true,
+      });
+      setPlan({
+        items: result.items,
+        summary: result.summary,
+        aiNote: result.aiNote,
+      });
+      if (result.items.length === 0) {
+        toast({ title: "No open tasks to plan", duration: 3000 });
+      }
+    } catch {
+      toast({
+        title: "Couldn't plan your day. Try again shortly.",
+        duration: 4000,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onAccept = async () => {
+    if (!plan?.items.length) return;
+    setAccepting(true);
+    try {
+      const { updated } = await accept({
+        taskIds: plan.items.map((item) => item.id),
+        tzOffsetMinutes: new Date().getTimezoneOffset(),
+      });
+      toast({
+        title: `Scheduled ${updated} task${updated === 1 ? "" : "s"} for today`,
+        duration: 3000,
+      });
+      setPlan(null);
+    } catch {
+      toast({
+        title: "Couldn't apply the plan",
+        duration: 3000,
+      });
+    } finally {
+      setAccepting(false);
+    }
+  };
+
+  return (
+    <PlanMyDayView
+      loading={loading}
+      accepting={accepting}
+      plan={plan}
+      onRun={run}
+      onAccept={onAccept}
+      onDismiss={() => setPlan(null)}
+    />
+  );
+}
+
+function PlanMyDayNeon() {
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+  const [accepting, setAccepting] = useState(false);
+  const [plan, setPlan] = useState<PlanResult | null>(null);
+
+  const run = async () => {
+    setLoading(true);
+    try {
+      const result = (await neonApi.ai.planDay({
+        tzOffsetMinutes: new Date().getTimezoneOffset(),
+        limit: 8,
+        useAi: true,
+      })) as PlanResult;
+      setPlan({
+        items: result.items,
+        summary: result.summary,
+        aiNote: result.aiNote,
+      });
+      if (result.items.length === 0) {
+        toast({ title: "No open tasks to plan", duration: 3000 });
+      }
+    } catch {
+      toast({
+        title: "Couldn't plan your day. Try again shortly.",
+        duration: 4000,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onAccept = async () => {
+    if (!plan?.items.length) return;
+    setAccepting(true);
+    try {
+      await neonApi.ai.acceptPlan(plan.items.map((item) => item.id));
+      toast({
+        title: `Scheduled ${plan.items.length} task${plan.items.length === 1 ? "" : "s"} for today`,
+        duration: 3000,
+      });
+      setPlan(null);
+    } catch {
+      toast({
+        title: "Couldn't apply the plan",
+        duration: 3000,
+      });
+    } finally {
+      setAccepting(false);
+    }
+  };
+
+  return (
+    <PlanMyDayView
+      loading={loading}
+      accepting={accepting}
+      plan={plan}
+      onRun={run}
+      onAccept={onAccept}
+      onDismiss={() => setPlan(null)}
+    />
+  );
+}
+
+export default function PlanMyDay() {
+  if (isNeonDataBackend()) return <PlanMyDayNeon />;
+  return <PlanMyDayConvex />;
 }

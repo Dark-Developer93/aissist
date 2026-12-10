@@ -12,6 +12,10 @@ import { Dialog } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/hooks/use-toast";
 import { formatDueDateTime } from "@/utils";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import type { TodoDto } from "@/lib/data/types";
+import { neonApi } from "@/lib/query/api-client";
+import { useNeonTodosByIds } from "@/lib/query/hooks";
 
 interface ReviewTaskSummary {
   id: string;
@@ -38,6 +42,8 @@ interface ReviewResult {
   narrative: string;
   suggestions: string[];
 }
+
+type ReviewTodo = Doc<"todos"> | TodoDto;
 
 const reviewTaskButtonClassName =
   "block w-full truncate rounded-md px-1 py-0.5 text-left text-brand-ink transition-colors hover:bg-brand-ink/[0.03] hover:text-brand-accentDark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-1 focus-visible:ring-offset-brand-paper";
@@ -66,71 +72,27 @@ function ReviewTaskButton({
   );
 }
 
-export default function WeeklyReview() {
-  const { toast } = useToast();
-  const generate = useAction(api.smart.weeklyReview.generate);
-  const [loading, setLoading] = useState(false);
-  const [review, setReview] = useState<ReviewResult | null>(null);
-  const [selectedId, setSelectedId] = useState<Id<"todos"> | null>(null);
-
-  const reviewIds = useMemo(() => {
-    if (!review) return [] as Id<"todos">[];
-    return [
-      ...new Set([
-        ...review.completed.map((task) => task.id),
-        ...review.slipped.map((task) => task.id),
-      ]),
-    ] as Id<"todos">[];
-  }, [review]);
-
-  const todos = useQuery(
-    api.queries.todos.getTodosByIds,
-    reviewIds.length > 0 ? { ids: reviewIds } : "skip",
-  );
-
-  const todosById = useMemo(() => {
-    const map = new Map<string, Doc<"todos">>();
-    (todos ?? []).forEach((todo) => {
-      map.set(todo._id, todo);
-    });
-    return map;
-  }, [todos]);
-
-  const selectedTodo = selectedId ? todosById.get(selectedId) : undefined;
-
-  const openTask = (id: string) => {
-    // Wait for getTodosByIds before opening — avoid a false "not found" toast.
-    if (todos === undefined) return;
-    const todoId = id as Id<"todos">;
-    if (!todosById.has(todoId)) {
-      toast({
-        title: "Couldn't open that task",
-        description: "It may have been deleted since the review was generated.",
-        duration: 4000,
-      });
-      return;
-    }
-    setSelectedId(todoId);
-  };
-
-  const run = async () => {
-    setLoading(true);
-    setSelectedId(null);
-    try {
-      const result = await generate({
-        tzOffsetMinutes: new Date().getTimezoneOffset(),
-      });
-      setReview(result);
-    } catch {
-      toast({
-        title: "Couldn't generate the weekly review",
-        duration: 4000,
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
+function WeeklyReviewView({
+  loading,
+  review,
+  todosLoading,
+  todosById,
+  selectedId,
+  selectedTodo,
+  onRun,
+  onOpenTask,
+  onCloseDialog,
+}: {
+  loading: boolean;
+  review: ReviewResult | null;
+  todosLoading: boolean;
+  todosById: Map<string, ReviewTodo>;
+  selectedId: string | null;
+  selectedTodo: ReviewTodo | undefined;
+  onRun: () => void;
+  onOpenTask: (id: string) => void;
+  onCloseDialog: () => void;
+}) {
   return (
     <div className="space-y-4">
       <PageHeader
@@ -140,7 +102,7 @@ export default function WeeklyReview() {
         actions={
           <Button
             type="button"
-            onClick={run}
+            onClick={onRun}
             disabled={loading}
             className="gap-2 bg-brand-ink text-brand-cream hover:bg-brand-ink/90"
           >
@@ -211,7 +173,7 @@ export default function WeeklyReview() {
                     <ReviewTaskButton
                       key={task.id}
                       task={task}
-                      onOpen={openTask}
+                      onOpen={onOpenTask}
                       meta={
                         task.projectName ? (
                           <span className="text-brand-muted">
@@ -239,7 +201,7 @@ export default function WeeklyReview() {
                     <ReviewTaskButton
                       key={task.id}
                       task={task}
-                      onOpen={openTask}
+                      onOpen={onOpenTask}
                       meta={
                         <span className="font-mono text-[11px] text-brand-muted">
                           {" "}
@@ -269,11 +231,172 @@ export default function WeeklyReview() {
       <Dialog
         open={selectedId !== null && selectedTodo !== undefined}
         onOpenChange={(open) => {
-          if (!open) setSelectedId(null);
+          if (!open) onCloseDialog();
         }}
       >
-        {selectedTodo ? <AddTaskDialog data={selectedTodo} /> : null}
+        {selectedTodo ? (
+          <AddTaskDialog data={selectedTodo as Doc<"todos">} />
+        ) : null}
       </Dialog>
+      {todosLoading ? null : null}
     </div>
   );
+}
+
+function WeeklyReviewConvex() {
+  const { toast } = useToast();
+  const generate = useAction(api.smart.weeklyReview.generate);
+  const [loading, setLoading] = useState(false);
+  const [review, setReview] = useState<ReviewResult | null>(null);
+  const [selectedId, setSelectedId] = useState<Id<"todos"> | null>(null);
+
+  const reviewIds = useMemo(() => {
+    if (!review) return [] as Id<"todos">[];
+    return [
+      ...new Set([
+        ...review.completed.map((task) => task.id),
+        ...review.slipped.map((task) => task.id),
+      ]),
+    ] as Id<"todos">[];
+  }, [review]);
+
+  const todos = useQuery(
+    api.queries.todos.getTodosByIds,
+    reviewIds.length > 0 ? { ids: reviewIds } : "skip",
+  );
+
+  const todosById = useMemo(() => {
+    const map = new Map<string, ReviewTodo>();
+    (todos ?? []).forEach((todo) => {
+      map.set(todo._id, todo);
+    });
+    return map;
+  }, [todos]);
+
+  const selectedTodo = selectedId ? todosById.get(selectedId) : undefined;
+
+  const openTask = (id: string) => {
+    if (todos === undefined) return;
+    const todoId = id as Id<"todos">;
+    if (!todosById.has(todoId)) {
+      toast({
+        title: "Couldn't open that task",
+        description: "It may have been deleted since the review was generated.",
+        duration: 4000,
+      });
+      return;
+    }
+    setSelectedId(todoId);
+  };
+
+  const run = async () => {
+    setLoading(true);
+    setSelectedId(null);
+    try {
+      const result = await generate({
+        tzOffsetMinutes: new Date().getTimezoneOffset(),
+      });
+      setReview(result);
+    } catch {
+      toast({
+        title: "Couldn't generate the weekly review",
+        duration: 4000,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <WeeklyReviewView
+      loading={loading}
+      review={review}
+      todosLoading={reviewIds.length > 0 && todos === undefined}
+      todosById={todosById}
+      selectedId={selectedId}
+      selectedTodo={selectedTodo}
+      onRun={run}
+      onOpenTask={openTask}
+      onCloseDialog={() => setSelectedId(null)}
+    />
+  );
+}
+
+function WeeklyReviewNeon() {
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
+  const [review, setReview] = useState<ReviewResult | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const reviewIds = useMemo(() => {
+    if (!review) return [] as string[];
+    return [
+      ...new Set([
+        ...review.completed.map((task) => task.id),
+        ...review.slipped.map((task) => task.id),
+      ]),
+    ];
+  }, [review]);
+
+  const todos = useNeonTodosByIds(reviewIds, reviewIds.length > 0);
+
+  const todosById = useMemo(() => {
+    const map = new Map<string, ReviewTodo>();
+    (todos.data ?? []).forEach((todo) => {
+      map.set(todo._id, todo);
+    });
+    return map;
+  }, [todos.data]);
+
+  const selectedTodo = selectedId ? todosById.get(selectedId) : undefined;
+
+  const openTask = (id: string) => {
+    if (todos.isLoading || todos.data === undefined) return;
+    if (!todosById.has(id)) {
+      toast({
+        title: "Couldn't open that task",
+        description: "It may have been deleted since the review was generated.",
+        duration: 4000,
+      });
+      return;
+    }
+    setSelectedId(id);
+  };
+
+  const run = async () => {
+    setLoading(true);
+    setSelectedId(null);
+    try {
+      const result = (await neonApi.ai.weeklyReview({
+        tzOffsetMinutes: new Date().getTimezoneOffset(),
+      })) as ReviewResult;
+      setReview(result);
+    } catch {
+      toast({
+        title: "Couldn't generate the weekly review",
+        duration: 4000,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <WeeklyReviewView
+      loading={loading}
+      review={review}
+      todosLoading={reviewIds.length > 0 && todos.data === undefined}
+      todosById={todosById}
+      selectedId={selectedId}
+      selectedTodo={selectedTodo}
+      onRun={run}
+      onOpenTask={openTask}
+      onCloseDialog={() => setSelectedId(null)}
+    />
+  );
+}
+
+export default function WeeklyReview() {
+  if (isNeonDataBackend()) return <WeeklyReviewNeon />;
+  return <WeeklyReviewConvex />;
 }

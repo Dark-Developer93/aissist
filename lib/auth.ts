@@ -5,6 +5,8 @@ import { nextCookies } from "better-auth/next-js";
 import { getDb, hasDatabaseUrl, isBuildTime } from "@/db/client";
 import * as schema from "@/db/schema";
 import { queueAuthEmail } from "@/lib/email";
+import { withOnboardingCallback } from "@/lib/email/verifyUrl";
+import { ensureSystemDefaults } from "@/lib/data/system";
 
 function appUrl(): string {
   return (
@@ -66,10 +68,18 @@ export const auth = betterAuth({
       queueAuthEmail({
         to: user.email,
         templateName: "verifyEmail",
-        variables: { name: user.name, url },
+        variables: { name: user.name, url: withOnboardingCallback(url) },
       });
     },
     async afterEmailVerification(user) {
+      try {
+        if (hasDatabaseUrl() && !isBuildTime()) {
+          await ensureSystemDefaults(getDb());
+        }
+      } catch (error) {
+        // eslint-disable-next-line no-console -- non-fatal seed
+        console.error("ensureSystemDefaults after verify failed", error);
+      }
       queueAuthEmail({
         to: user.email,
         templateName: "welcome",

@@ -14,68 +14,47 @@ import DeleteProject from "@/components/projects/DeleteProject";
 import { PageHeader } from "@/components/ui/page-header";
 import { buildNestedPageCrumbs } from "@/lib/navigation/taskOrigin";
 import { isNeonDataBackend } from "@/lib/data/backend";
+import type { ProjectDto, TodoDto } from "@/lib/data/types";
 import { useNeonProject, useNeonTodosByProject } from "@/lib/query/hooks";
+import type { Doc } from "@/convex/_generated/dataModel";
 
-export default function ProjectTodos({
+type ProjectItem = Doc<"projects"> | ProjectDto;
+type TodoItem = Doc<"todos"> | TodoDto;
+
+function ProjectTodosView({
   projectId,
+  project,
+  incomplete,
+  completed,
 }: {
-  projectId: Id<"projects"> | string;
+  projectId: string;
+  project: ProjectItem | null | undefined;
+  incomplete: TodoItem[] | undefined;
+  completed: TodoItem[] | undefined;
 }) {
-  const neon = isNeonDataBackend();
-  const convexId = projectId as Id<"projects">;
-
-  const inCompleteTodosByProject = useQuery(
-    api.queries.todos.getInCompleteTodosByProjectId,
-    neon ? "skip" : { projectId: convexId },
-  );
-
-  const completedTodosByProject = useQuery(
-    api.queries.todos.getCompletedTodosByProjectId,
-    neon ? "skip" : { projectId: convexId },
-  );
-
-  const project = useQuery(
-    api.queries.projects.getProjectByProjectId,
-    neon ? "skip" : { projectId: convexId },
-  );
-
-  const neonProject = useNeonProject(String(projectId), neon);
-  const neonIncomplete = useNeonTodosByProject(
-    String(projectId),
-    "incomplete",
-    neon,
-  );
-  const neonCompleted = useNeonTodosByProject(
-    String(projectId),
-    "completed",
-    neon,
-  );
-
-  const resolvedProject = neon ? neonProject.data : project;
-  const incomplete = neon ? neonIncomplete.data : inCompleteTodosByProject;
-  const completed = neon ? neonCompleted.data : completedTodosByProject;
-
   if (
-    resolvedProject === undefined ||
+    project === undefined ||
     incomplete === undefined ||
     completed === undefined
   ) {
     return <Loading />;
   }
 
+  const convexId = projectId as Id<"projects">;
+
   return (
     <div className="space-y-4">
       <PageHeader
         breadcrumbs={buildNestedPageCrumbs({
           parent: { label: "Projects", href: "/loggedin/projects" },
-          current: resolvedProject?.name ?? "Project",
+          current: project?.name ?? "Project",
         })}
         eyebrow="Project"
-        title={resolvedProject?.name ?? "Project"}
+        title={project?.name ?? "Project"}
         actions={
           <>
-            <SuggestMissingTasks projectId={convexId} />
-            <DeleteProject projectId={convexId} />
+            <SuggestMissingTasks projectId={projectId} />
+            <DeleteProject projectId={projectId} />
           </>
         }
       />
@@ -104,4 +83,53 @@ export default function ProjectTodos({
       </div>
     </div>
   );
+}
+
+function ProjectTodosConvex({ projectId }: { projectId: Id<"projects"> }) {
+  const inCompleteTodosByProject = useQuery(
+    api.queries.todos.getInCompleteTodosByProjectId,
+    { projectId },
+  );
+  const completedTodosByProject = useQuery(
+    api.queries.todos.getCompletedTodosByProjectId,
+    { projectId },
+  );
+  const project = useQuery(api.queries.projects.getProjectByProjectId, {
+    projectId,
+  });
+
+  return (
+    <ProjectTodosView
+      projectId={projectId}
+      project={project}
+      incomplete={inCompleteTodosByProject}
+      completed={completedTodosByProject}
+    />
+  );
+}
+
+function ProjectTodosNeon({ projectId }: { projectId: string }) {
+  const neonProject = useNeonProject(projectId);
+  const neonIncomplete = useNeonTodosByProject(projectId, "incomplete");
+  const neonCompleted = useNeonTodosByProject(projectId, "completed");
+
+  return (
+    <ProjectTodosView
+      projectId={projectId}
+      project={neonProject.data}
+      incomplete={neonIncomplete.data}
+      completed={neonCompleted.data}
+    />
+  );
+}
+
+export default function ProjectTodos({
+  projectId,
+}: {
+  projectId: Id<"projects"> | string;
+}) {
+  if (isNeonDataBackend()) {
+    return <ProjectTodosNeon projectId={String(projectId)} />;
+  }
+  return <ProjectTodosConvex projectId={projectId as Id<"projects">} />;
 }

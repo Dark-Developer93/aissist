@@ -17,48 +17,16 @@ import { neonApi } from "@/lib/query/api-client";
 type SearchStatus = "idle" | "loading" | "done" | "error";
 type SearchTodo = Doc<"todos"> | TodoDto;
 
-/** Runs the semantic search for `searchQuery` and lists the open matches. */
-const SearchResults = ({ searchQuery }: { searchQuery: string }) => {
-  const [searchResults, setSearchResults] = useState<SearchTodo[]>([]);
-  const [status, setStatus] = useState<SearchStatus>("idle");
+function SearchResultsView({
+  searchQuery,
+  searchResults,
+  status,
+}: {
+  searchQuery: string;
+  searchResults: SearchTodo[];
+  status: SearchStatus;
+}) {
   const { openAddTask } = useAddTask();
-  const neon = isNeonDataBackend();
-
-  const vectorSearch = useAction(api.queries.search.searchTasks);
-
-  useEffect(() => {
-    if (!searchQuery.trim()) {
-      setSearchResults([]);
-      setStatus("idle");
-      return undefined;
-    }
-
-    let isCurrent = true;
-    setSearchResults([]);
-    setStatus("loading");
-
-    const run = neon
-      ? neonApi.search.tasks(searchQuery)
-      : vectorSearch({ query: searchQuery });
-
-    run
-      .then((results) => {
-        if (isCurrent) {
-          setSearchResults(results as SearchTodo[]);
-          setStatus("done");
-        }
-      })
-      .catch(() => {
-        if (isCurrent) {
-          setStatus("error");
-        }
-      });
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [searchQuery, vectorSearch, neon]);
-
   const openResults = searchResults.filter((item) => !item.isCompleted);
 
   return (
@@ -112,6 +80,102 @@ const SearchResults = ({ searchQuery }: { searchQuery: string }) => {
       </div>
     </div>
   );
-};
+}
 
-export default SearchResults;
+function SearchResultsConvex({ searchQuery }: { searchQuery: string }) {
+  const [searchResults, setSearchResults] = useState<SearchTodo[]>([]);
+  const [status, setStatus] = useState<SearchStatus>("idle");
+  const vectorSearch = useAction(api.queries.search.searchTasks);
+
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
+      setStatus("idle");
+      return undefined;
+    }
+
+    let isCurrent = true;
+    setSearchResults([]);
+    setStatus("loading");
+
+    vectorSearch({ query: searchQuery })
+      .then((results) => {
+        if (isCurrent) {
+          setSearchResults(results as SearchTodo[]);
+          setStatus("done");
+        }
+      })
+      .catch(() => {
+        if (isCurrent) {
+          setStatus("error");
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [searchQuery, vectorSearch]);
+
+  return (
+    <SearchResultsView
+      searchQuery={searchQuery}
+      searchResults={searchResults}
+      status={status}
+    />
+  );
+}
+
+function SearchResultsNeon({ searchQuery }: { searchQuery: string }) {
+  const [searchResults, setSearchResults] = useState<SearchTodo[]>([]);
+  const [status, setStatus] = useState<SearchStatus>("idle");
+
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
+      setStatus("idle");
+      return undefined;
+    }
+
+    let isCurrent = true;
+    setSearchResults([]);
+    setStatus("loading");
+
+    neonApi.search
+      .tasks(searchQuery)
+      .then((results) => {
+        if (isCurrent) {
+          setSearchResults(results);
+          setStatus("done");
+        }
+      })
+      .catch(() => {
+        if (isCurrent) {
+          setStatus("error");
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [searchQuery]);
+
+  return (
+    <SearchResultsView
+      searchQuery={searchQuery}
+      searchResults={searchResults}
+      status={status}
+    />
+  );
+}
+
+/** Runs the semantic search for `searchQuery` and lists the open matches. */
+export default function SearchResults({
+  searchQuery,
+}: {
+  searchQuery: string;
+}) {
+  if (isNeonDataBackend()) {
+    return <SearchResultsNeon searchQuery={searchQuery} />;
+  }
+  return <SearchResultsConvex searchQuery={searchQuery} />;
+}

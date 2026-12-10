@@ -8,23 +8,21 @@ import clsx from "clsx";
 import { api } from "@/convex/_generated/api";
 import { primaryItems } from "@/utils";
 import MobileNavCloseLink from "@/components/nav/MobileNavCloseLink";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { useNeonAdminMe } from "@/lib/query/hooks";
 
-/**
- * The primary nav links. Items marked adminOnly are shown only to admins,
- * as reported by Convex (the route itself is also guarded there).
- */
-const PrimaryNavList = ({
+function PrimaryNavListView({
+  isAdmin,
   linkClassName,
   iconClassName,
-  closeOnNavigate = false,
+  closeOnNavigate,
 }: {
+  isAdmin: boolean;
   linkClassName?: string;
   iconClassName?: string;
-  /** When true, wraps links in SheetClose for the mobile drawer. */
-  closeOnNavigate?: boolean;
-} = {}) => {
+  closeOnNavigate: boolean;
+}) {
   const pathname = usePathname();
-  const isAdmin = useQuery(api.admin.viewerIsAdmin) === true;
   const NavLink = closeOnNavigate ? MobileNavCloseLink : Link;
 
   return (
@@ -66,6 +64,56 @@ const PrimaryNavList = ({
         })}
     </>
   );
+}
+
+function PrimaryNavListNeon(props: {
+  linkClassName?: string;
+  iconClassName?: string;
+  closeOnNavigate: boolean;
+}) {
+  const me = useNeonAdminMe(true);
+  return (
+    <PrimaryNavListView
+      isAdmin={me.data?.isAdmin === true}
+      linkClassName={props.linkClassName}
+      iconClassName={props.iconClassName}
+      closeOnNavigate={props.closeOnNavigate}
+    />
+  );
+}
+
+function PrimaryNavListConvex(props: {
+  linkClassName?: string;
+  iconClassName?: string;
+  closeOnNavigate: boolean;
+}) {
+  const isAdmin = useQuery(api.admin.viewerIsAdmin) === true;
+  return (
+    <PrimaryNavListView
+      isAdmin={isAdmin}
+      linkClassName={props.linkClassName}
+      iconClassName={props.iconClassName}
+      closeOnNavigate={props.closeOnNavigate}
+    />
+  );
+}
+
+/**
+ * The primary nav links. Items marked adminOnly are shown only to admins.
+ */
+const PrimaryNavList = ({
+  linkClassName,
+  iconClassName,
+  closeOnNavigate = false,
+}: {
+  linkClassName?: string;
+  iconClassName?: string;
+  /** When true, wraps links in SheetClose for the mobile drawer. */
+  closeOnNavigate?: boolean;
+} = {}) => {
+  const props = { linkClassName, iconClassName, closeOnNavigate };
+  if (isNeonDataBackend()) return <PrimaryNavListNeon {...props} />;
+  return <PrimaryNavListConvex {...props} />;
 };
 
 export default PrimaryNavList;

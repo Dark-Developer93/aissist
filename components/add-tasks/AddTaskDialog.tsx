@@ -47,10 +47,33 @@ import {
   toTimeInputValue,
 } from "@/utils";
 import { cn } from "@/lib/utils";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import type {
+  LabelDto,
+  ProjectDto,
+  SubTodoDto,
+  TodoDto,
+} from "@/lib/data/types";
+import {
+  useDeleteSubTodoMutation,
+  useDeleteTodoMutation,
+  useNeonLabel,
+  useNeonLabels,
+  useNeonProject,
+  useNeonProjects,
+  useNeonSubTodos,
+  useToggleSubTodoMutation,
+  useUpdateTodoMutation,
+} from "@/lib/query/hooks";
 import AddTaskWrapper from "./AddTaskWrapper";
 import SuggestMissingTasks from "./SuggestMissingTasks";
 import SubTaskDetailsDialog from "./SubTaskDetailsDialog";
 import ConfirmationDialog from "../confirmation-dialog/ConfirmationDialog";
+
+type TodoItem = Doc<"todos"> | TodoDto;
+type SubTodoItem = Doc<"subTodos"> | SubTodoDto;
+type ProjectItem = Doc<"projects"> | ProjectDto;
+type LabelItem = Doc<"labels"> | LabelDto;
 
 type EditField =
   | "taskName"
@@ -118,43 +141,38 @@ function MetaRow({
   );
 }
 
-/**
- * Task details dialog opened from a task row. Single warm paper surface with
- * a compact metadata column and a clear Delete / Save footer.
- */
-const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
+function AddTaskDialogBody({
+  data,
+  project,
+  label,
+  projects,
+  labels,
+  incompleteSubtodos,
+  completedSubtodos,
+  onToggleSubTodo,
+  onDeleteTodo,
+  onDeleteSubTodo,
+  onSave,
+}: {
+  data: TodoItem;
+  project: ProjectItem | null | undefined;
+  label: LabelItem | null | undefined;
+  projects: ProjectItem[];
+  labels: LabelItem[];
+  incompleteSubtodos: SubTodoItem[];
+  completedSubtodos: SubTodoItem[];
+  onToggleSubTodo: (task: SubTodoItem) => Promise<void>;
+  onDeleteTodo: () => Promise<void>;
+  onDeleteSubTodo: (subTaskId: string) => Promise<void>;
+  onSave: (edited: TodoItem) => Promise<void>;
+}) {
   const { projectId, labelId, _id, taskName, description } = data;
   const pathname = usePathname() || "/loggedin";
 
-  const { toast } = useToast();
-  const project = useQuery(api.queries.projects.getProjectByProjectId, {
-    projectId,
-  });
-  const label = useQuery(api.queries.labels.getLabelByLabelId, { labelId });
-  const projects = useQuery(api.queries.projects.getProjects) || [];
-  const labels = useQuery(api.queries.labels.getLabels) || [];
-
-  const inCompletedSubtodosByProject =
-    useQuery(api.queries.subTodos.inCompleteSubTodos, { parentId: _id }) ?? [];
-
-  const completedSubtodosByProject =
-    useQuery(api.queries.subTodos.completedSubTodos, { parentId: _id }) ?? [];
-
-  const checkASubTodoMutation = useMutation(api.queries.subTodos.checkASubTodo);
-  const unCheckASubTodoMutation = useMutation(
-    api.queries.subTodos.unCheckASubTodo,
-  );
-
-  const deleteATodoMutation = useMutation(api.queries.todos.deleteATodo);
-  const updateTodoMutation = useMutation(api.queries.todos.updateTodo);
-
-  const deleteASubTodoMutation = useMutation(
-    api.queries.subTodos.deleteASubTodo,
-  );
-
   const [isEditing, setIsEditing] = useState(emptyEditing);
-  const [editedData, setEditedData] = useState(data);
+  const [editedData, setEditedData] = useState<TodoItem>(data);
   const [loadingTasks, setLoadingTasks] = useState<Record<string, boolean>>({});
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     setEditedData(data);
@@ -182,63 +200,23 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
     };
   }, []);
 
-  const handleSubTaskChange = async (task: Doc<"subTodos">) => {
+  const handleSubTaskChange = async (task: SubTodoItem) => {
     setLoadingTasks((prev) => ({ ...prev, [task._id]: true }));
     try {
-      if (task.isCompleted) {
-        await unCheckASubTodoMutation({ taskId: task._id });
-      } else {
-        await checkASubTodoMutation({ taskId: task._id });
-        toast({
-          title: "Task completed",
-          duration: 3000,
-        });
-      }
+      await onToggleSubTodo(task);
     } finally {
       setLoadingTasks((prev) => ({ ...prev, [task._id]: false }));
     }
   };
 
-  const handleSave = () => {
-    updateTodoMutation({
-      taskId: _id,
-      taskName: editedData.taskName,
-      description: editedData.description,
-      priority: editedData.priority || 2,
-      dueDate: editedData.dueDate,
-      projectId: editedData.projectId,
-      labelId: editedData.labelId,
-    });
-    setIsEditing(emptyEditing);
-    toast({
-      title: "Task updated",
-      duration: 3000,
-    });
-  };
-
-  // The delete mutations resolve to null when the delete failed (see
-  // convex/queries/todos.ts), so check the awaited result, not the promise.
-  const handleDeleteTodo = async () => {
-    const deletedId = await deleteATodoMutation({ taskId: _id }).catch(
-      () => null,
-    );
-    toast({
-      title: deletedId === null ? "Couldn't delete the task" : "Task deleted",
-      duration: 3000,
-    });
-  };
-
-  const handleSubTaskDelete = async (subTaskId: Id<"subTodos">) => {
-    const deletedId = await deleteASubTodoMutation({
-      taskId: subTaskId,
-    }).catch(() => null);
-    toast({
-      title:
-        deletedId === null
-          ? "Couldn't delete the sub-task"
-          : "Sub-task deleted",
-      duration: 3000,
-    });
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await onSave(editedData);
+      setIsEditing(emptyEditing);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const projectName =
@@ -349,28 +327,28 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
               />
             </div>
             <div className="space-y-1">
-              {inCompletedSubtodosByProject.map((task: Doc<"subTodos">) => (
+              {incompleteSubtodos.map((task) => (
                 <Task
                   key={task._id}
-                  data={task}
+                  data={task as Doc<"subTodos">}
                   isCompleted={task.isCompleted}
                   handleOnChange={() => handleSubTaskChange(task)}
                   isLoading={loadingTasks[task._id]}
-                  onConfirm={() => handleSubTaskDelete(task._id)}
+                  onConfirm={() => onDeleteSubTodo(task._id)}
                   details={
                     <SubTaskDetailsDialog subtask={task} parent={data} />
                   }
                 />
               ))}
-              <AddTaskWrapper parentTask={data} />
-              {completedSubtodosByProject.map((task: Doc<"subTodos">) => (
+              <AddTaskWrapper parentTask={data as Doc<"todos">} />
+              {completedSubtodos.map((task) => (
                 <Task
                   key={task._id}
-                  data={task}
+                  data={task as Doc<"subTodos">}
                   isCompleted={task.isCompleted}
                   handleOnChange={() => handleSubTaskChange(task)}
                   isLoading={loadingTasks[task._id]}
-                  onConfirm={() => handleSubTaskDelete(task._id)}
+                  onConfirm={() => onDeleteSubTodo(task._id)}
                   details={
                     <SubTaskDetailsDialog subtask={task} parent={data} />
                   }
@@ -393,7 +371,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
               onValueChange={(value) =>
                 setEditedData({
                   ...editedData,
-                  projectId: value as Id<"projects">,
+                  projectId: value as TodoItem["projectId"],
                 })
               }
             >
@@ -401,7 +379,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                 <SelectValue placeholder="Select a project" />
               </SelectTrigger>
               <SelectContent>
-                {projects.map((option: Doc<"projects">) => (
+                {projects.map((option) => (
                   <SelectItem key={option._id} value={option._id}>
                     {option.name}
                   </SelectItem>
@@ -529,7 +507,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
               onValueChange={(value) =>
                 setEditedData({
                   ...editedData,
-                  labelId: value as Id<"labels">,
+                  labelId: value as TodoItem["labelId"],
                 })
               }
             >
@@ -537,7 +515,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {labels.map((option: Doc<"labels">) => (
+                {labels.map((option) => (
                   <SelectItem key={option._id} value={option._id}>
                     {option.name}
                   </SelectItem>
@@ -562,11 +540,12 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
           }
           title="Are you absolutely sure?"
           description="This action cannot be undone. This will permanently delete your task and remove its data from our servers."
-          onConfirm={handleDeleteTodo}
+          onConfirm={onDeleteTodo}
         />
         <Button
           type="button"
           onClick={handleSave}
+          disabled={isSaving}
           className="bg-brand-ink px-5 text-brand-cream hover:bg-brand-ink/90"
         >
           Save
@@ -574,6 +553,202 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
       </div>
     </DialogContent>
   );
-};
+}
 
-export default AddTaskDialog;
+function AddTaskDialogConvex({ data }: { data: Doc<"todos"> }) {
+  const { toast } = useToast();
+  const { projectId, labelId, _id } = data;
+
+  const project = useQuery(api.queries.projects.getProjectByProjectId, {
+    projectId,
+  });
+  const label = useQuery(api.queries.labels.getLabelByLabelId, { labelId });
+  const projects = useQuery(api.queries.projects.getProjects) || [];
+  const labels = useQuery(api.queries.labels.getLabels) || [];
+
+  const incompleteSubtodos =
+    useQuery(api.queries.subTodos.inCompleteSubTodos, { parentId: _id }) ?? [];
+  const completedSubtodos =
+    useQuery(api.queries.subTodos.completedSubTodos, { parentId: _id }) ?? [];
+
+  const checkASubTodoMutation = useMutation(api.queries.subTodos.checkASubTodo);
+  const unCheckASubTodoMutation = useMutation(
+    api.queries.subTodos.unCheckASubTodo,
+  );
+  const deleteATodoMutation = useMutation(api.queries.todos.deleteATodo);
+  const updateTodoMutation = useMutation(api.queries.todos.updateTodo);
+  const deleteASubTodoMutation = useMutation(
+    api.queries.subTodos.deleteASubTodo,
+  );
+
+  const onToggleSubTodo = async (task: SubTodoItem) => {
+    const taskId = task._id as Id<"subTodos">;
+    if (task.isCompleted) {
+      await unCheckASubTodoMutation({ taskId });
+    } else {
+      await checkASubTodoMutation({ taskId });
+      toast({
+        title: "Task completed",
+        duration: 3000,
+      });
+    }
+  };
+
+  const onSave = async (edited: TodoItem) => {
+    await updateTodoMutation({
+      taskId: _id,
+      taskName: edited.taskName,
+      description: edited.description,
+      priority: edited.priority || 2,
+      dueDate: edited.dueDate,
+      projectId: edited.projectId as Id<"projects">,
+      labelId: edited.labelId as Id<"labels">,
+    });
+    toast({
+      title: "Task updated",
+      duration: 3000,
+    });
+  };
+
+  // The delete mutations resolve to null when the delete failed (see
+  // convex/queries/todos.ts), so check the awaited result, not the promise.
+  const onDeleteTodo = async () => {
+    const deletedId = await deleteATodoMutation({ taskId: _id }).catch(
+      () => null,
+    );
+    toast({
+      title: deletedId === null ? "Couldn't delete the task" : "Task deleted",
+      duration: 3000,
+    });
+  };
+
+  const onDeleteSubTodo = async (subTaskId: string) => {
+    const deletedId = await deleteASubTodoMutation({
+      taskId: subTaskId as Id<"subTodos">,
+    }).catch(() => null);
+    toast({
+      title:
+        deletedId === null
+          ? "Couldn't delete the sub-task"
+          : "Sub-task deleted",
+      duration: 3000,
+    });
+  };
+
+  return (
+    <AddTaskDialogBody
+      data={data}
+      project={project}
+      label={label}
+      projects={projects}
+      labels={labels}
+      incompleteSubtodos={incompleteSubtodos}
+      completedSubtodos={completedSubtodos}
+      onToggleSubTodo={onToggleSubTodo}
+      onDeleteTodo={onDeleteTodo}
+      onDeleteSubTodo={onDeleteSubTodo}
+      onSave={onSave}
+    />
+  );
+}
+
+function AddTaskDialogNeon({ data }: { data: TodoItem }) {
+  const { toast } = useToast();
+  const { projectId, labelId, _id } = data;
+
+  const project = useNeonProject(projectId);
+  const label = useNeonLabel(labelId);
+  const projects = useNeonProjects();
+  const labels = useNeonLabels();
+  const incompleteSubtodos = useNeonSubTodos(_id, "incomplete");
+  const completedSubtodos = useNeonSubTodos(_id, "completed");
+
+  const updateTodo = useUpdateTodoMutation();
+  const deleteTodo = useDeleteTodoMutation();
+  const toggleSubTodo = useToggleSubTodoMutation();
+  const deleteSubTodo = useDeleteSubTodoMutation();
+
+  const onToggleSubTodo = async (task: SubTodoItem) => {
+    await toggleSubTodo.mutateAsync({
+      taskId: task._id,
+      isCompleted: !task.isCompleted,
+    });
+    if (!task.isCompleted) {
+      toast({
+        title: "Task completed",
+        duration: 3000,
+      });
+    }
+  };
+
+  const onSave = async (edited: TodoItem) => {
+    await updateTodo.mutateAsync({
+      taskId: _id,
+      taskName: edited.taskName,
+      description: edited.description,
+      priority: edited.priority || 2,
+      dueDate: edited.dueDate,
+      projectId: String(edited.projectId),
+      labelId: String(edited.labelId),
+    });
+    toast({
+      title: "Task updated",
+      duration: 3000,
+    });
+  };
+
+  const onDeleteTodo = async () => {
+    try {
+      await deleteTodo.mutateAsync(_id);
+      toast({
+        title: "Task deleted",
+        duration: 3000,
+      });
+    } catch {
+      toast({
+        title: "Couldn't delete the task",
+        duration: 3000,
+      });
+    }
+  };
+
+  const onDeleteSubTodo = async (subTaskId: string) => {
+    try {
+      await deleteSubTodo.mutateAsync(subTaskId);
+      toast({
+        title: "Sub-task deleted",
+        duration: 3000,
+      });
+    } catch {
+      toast({
+        title: "Couldn't delete the sub-task",
+        duration: 3000,
+      });
+    }
+  };
+
+  return (
+    <AddTaskDialogBody
+      data={data}
+      project={project.data}
+      label={label.data}
+      projects={projects.data ?? []}
+      labels={labels.data ?? []}
+      incompleteSubtodos={incompleteSubtodos.data ?? []}
+      completedSubtodos={completedSubtodos.data ?? []}
+      onToggleSubTodo={onToggleSubTodo}
+      onDeleteTodo={onDeleteTodo}
+      onDeleteSubTodo={onDeleteSubTodo}
+      onSave={onSave}
+    />
+  );
+}
+
+/**
+ * Task details dialog opened from a task row. Single warm paper surface with
+ * a compact metadata column and a clear Delete / Save footer.
+ */
+export default function AddTaskDialog({ data }: { data: TodoItem }) {
+  if (isNeonDataBackend()) return <AddTaskDialogNeon data={data} />;
+  return <AddTaskDialogConvex data={data as Doc<"todos">} />;
+}

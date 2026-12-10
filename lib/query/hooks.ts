@@ -83,6 +83,91 @@ export function useNeonTodosByProject(
   });
 }
 
+export function useNeonTodosByLabel(
+  labelId: string | undefined,
+  status: "completed" | "incomplete" = "incomplete",
+  enabled = true,
+) {
+  return useQuery({
+    queryKey:
+      status === "completed"
+        ? queryKeys.todosByLabel.completed(labelId ?? "")
+        : queryKeys.todosByLabel.incomplete(labelId ?? ""),
+    queryFn: () => neonApi.todos.byLabel(labelId!, status),
+    enabled: Boolean(labelId) && enabled && isNeonDataBackend(),
+  });
+}
+
+export function useNeonOpenCountsByLabel(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.openCountsByLabel,
+    queryFn: () => neonApi.todos.openCountsByLabel(),
+    enabled: enabled && isNeonDataBackend(),
+  });
+}
+
+export function useNeonHighPriorityTodos(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.highPriority,
+    queryFn: () => neonApi.todos.highPriority(),
+    enabled: enabled && isNeonDataBackend(),
+  });
+}
+
+export function useNeonNoDueDateTodos(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.noDueDate,
+    queryFn: () => neonApi.todos.noDueDate(),
+    enabled: enabled && isNeonDataBackend(),
+  });
+}
+
+export function useNeonTodosByIds(ids: string[], enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.todos.byIds(ids),
+    queryFn: () => neonApi.todos.byIds(ids),
+    enabled: ids.length > 0 && enabled && isNeonDataBackend(),
+  });
+}
+
+export function useNeonAdminMe(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.activity.me,
+    queryFn: () => neonApi.admin.me(),
+    enabled: enabled && isNeonDataBackend(),
+  });
+}
+
+export function useNeonActivityList(
+  userId: string | null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.activity.list(userId),
+    queryFn: () =>
+      neonApi.admin.activity({
+        limit: 100,
+        userId: userId ?? undefined,
+      }),
+    enabled: enabled && isNeonDataBackend(),
+  });
+}
+
+export function useNeonActivityStats(
+  userId: string | null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.activity.stats(userId),
+    queryFn: () =>
+      neonApi.admin.activity({
+        userId: userId ?? undefined,
+        stats: true,
+      }),
+    enabled: enabled && isNeonDataBackend(),
+  });
+}
+
 export function useNeonProjects(enabled = true) {
   return useQuery({
     queryKey: queryKeys.projects.all,
@@ -321,6 +406,28 @@ export function useCreateLabelMutation() {
     mutationFn: (name: string) => neonApi.labels.create(name),
     onSettled: () =>
       qc.invalidateQueries({ queryKey: ["labels"] }).catch(() => undefined),
+  });
+}
+
+export function useRenameLabelMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      neonApi.labels.rename(id, name),
+    onSettled: () =>
+      qc.invalidateQueries({ queryKey: ["labels"] }).catch(() => undefined),
+  });
+}
+
+export function useDeleteLabelMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => neonApi.labels.remove(id),
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ["labels"] }),
+        invalidateTodoLists(qc),
+      ]).catch(() => undefined),
   });
 }
 

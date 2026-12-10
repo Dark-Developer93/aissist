@@ -5,6 +5,7 @@ import { todos } from "@/db/schema";
 import { createId } from "@/lib/ids";
 import { sortByPlanOrder } from "@/convex/lib/smart/planOrder";
 import { groupUpcomingTodos, resolveTodayBounds } from "@/convex/lib/dates";
+import { hasNoDueDate, isHighPriority } from "@/convex/lib/todoFilters";
 
 import { deleteOwnedSubTodosForParent } from "./lifecycle";
 import {
@@ -96,6 +97,83 @@ export async function listIncompleteTodosByProjectId(
       ),
     );
   return rows.map(serializeTodo);
+}
+
+export async function listIncompleteTodosByLabelId(
+  db: AppDb,
+  userId: string,
+  labelId: string,
+): Promise<TodoDto[]> {
+  const label = await getReadableLabel(db, labelId, userId);
+  if (!label) return [];
+  const rows = await db
+    .select()
+    .from(todos)
+    .where(
+      and(
+        eq(todos.userId, userId),
+        eq(todos.labelId, labelId),
+        eq(todos.isCompleted, false),
+      ),
+    );
+  return rows.map(serializeTodo);
+}
+
+export async function listCompletedTodosByLabelId(
+  db: AppDb,
+  userId: string,
+  labelId: string,
+): Promise<TodoDto[]> {
+  const label = await getReadableLabel(db, labelId, userId);
+  if (!label) return [];
+  const rows = await db
+    .select()
+    .from(todos)
+    .where(
+      and(
+        eq(todos.userId, userId),
+        eq(todos.labelId, labelId),
+        eq(todos.isCompleted, true),
+      ),
+    );
+  return rows.map(serializeTodo);
+}
+
+/** Open-task counts keyed by label id for the Filters & Labels list. */
+export async function getOpenTodoCountsByLabel(
+  db: AppDb,
+  userId: string,
+): Promise<Record<string, number>> {
+  const rows = await db
+    .select({
+      labelId: todos.labelId,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(todos)
+    .where(and(eq(todos.userId, userId), eq(todos.isCompleted, false)))
+    .groupBy(todos.labelId);
+
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    counts[row.labelId] = row.count;
+  }
+  return counts;
+}
+
+export async function listHighPriorityTodos(
+  db: AppDb,
+  userId: string,
+): Promise<TodoDto[]> {
+  const rows = await listIncompleteTodos(db, userId);
+  return rows.filter((todo) => isHighPriority(todo.priority));
+}
+
+export async function listNoDueDateTodos(
+  db: AppDb,
+  userId: string,
+): Promise<TodoDto[]> {
+  const rows = await listIncompleteTodos(db, userId);
+  return rows.filter((todo) => hasNoDueDate(todo.dueDate));
 }
 
 export async function getTodosByIds(

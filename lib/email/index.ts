@@ -2,6 +2,7 @@ import { render } from "@react-email/render";
 import nodemailer, { type Transporter } from "nodemailer";
 import { z } from "zod";
 
+import { parseEmailFrom } from "./from";
 import ResetPasswordEmail from "./templates/resetPassword";
 import VerifyEmail from "./templates/verifyEmail";
 import WelcomeEmail from "./templates/welcome";
@@ -85,7 +86,8 @@ export async function sendAuthEmail({
     throw new Error("EMAIL_FROM is not set");
   }
   await getEmailTransporter().sendMail({
-    from: { name: "AIssist", address: from },
+    // EMAIL_FROM may already be `Name <addr>`; parse so we don't nest names.
+    from: parseEmailFrom(from),
     to,
     subject: SUBJECTS[templateName],
     html,

@@ -12,24 +12,29 @@ import DeleteLabel from "@/components/labels/DeleteLabel";
 import RenameLabel from "@/components/labels/RenameLabel";
 import { PageHeader } from "@/components/ui/page-header";
 import { buildNestedPageCrumbs } from "@/lib/navigation/taskOrigin";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import type { LabelDto, TodoDto } from "@/lib/data/types";
+import { useNeonLabel, useNeonTodosByLabel } from "@/lib/query/hooks";
+import type { Doc } from "@/convex/_generated/dataModel";
 
-export default function LabelTodos({ labelId }: { labelId: Id<"labels"> }) {
-  const inCompleteTodosByLabel = useQuery(
-    api.queries.todos.getInCompleteTodosByLabelId,
-    { labelId },
-  );
+type LabelItem = Doc<"labels"> | LabelDto;
+type TodoItem = Doc<"todos"> | TodoDto;
 
-  const completedTodosByLabel = useQuery(
-    api.queries.todos.getCompletedTodosByLabelId,
-    { labelId },
-  );
-
-  const label = useQuery(api.queries.labels.getLabelByLabelId, { labelId });
-
+function LabelTodosView({
+  labelId,
+  label,
+  incomplete,
+  completed,
+}: {
+  labelId: string;
+  label: LabelItem | null | undefined;
+  incomplete: TodoItem[] | undefined;
+  completed: TodoItem[] | undefined;
+}) {
   if (
     label === undefined ||
-    inCompleteTodosByLabel === undefined ||
-    completedTodosByLabel === undefined
+    incomplete === undefined ||
+    completed === undefined
   ) {
     return <Loading />;
   }
@@ -71,25 +76,72 @@ export default function LabelTodos({ labelId }: { labelId: Id<"labels"> }) {
         }
       />
       <div className="surface-paper px-3 sm:px-4">
-        {inCompleteTodosByLabel.length === 0 ? (
+        {incomplete.length === 0 ? (
           <p className="px-1 py-8 text-center text-sm text-brand-muted">
             No open tasks with this label.
           </p>
         ) : (
-          <Todos items={inCompleteTodosByLabel} />
+          <Todos items={incomplete} />
         )}
         <div className="border-t border-brand-ink/5 py-2">
-          <AddTaskWrapper labelId={labelId} />
+          <AddTaskWrapper labelId={labelId as Id<"labels">} />
         </div>
-        {completedTodosByLabel.length > 0 ? (
+        {completed.length > 0 ? (
           <div className="border-t border-brand-ink/5">
-            <Todos items={completedTodosByLabel} />
+            <Todos items={completed} />
           </div>
         ) : null}
         <div className="pb-3 pt-1">
-          <CompletedTodos totalTodos={completedTodosByLabel.length} />
+          <CompletedTodos totalTodos={completed.length} />
         </div>
       </div>
     </div>
   );
+}
+
+function LabelTodosConvex({ labelId }: { labelId: Id<"labels"> }) {
+  const inCompleteTodosByLabel = useQuery(
+    api.queries.todos.getInCompleteTodosByLabelId,
+    { labelId },
+  );
+  const completedTodosByLabel = useQuery(
+    api.queries.todos.getCompletedTodosByLabelId,
+    { labelId },
+  );
+  const label = useQuery(api.queries.labels.getLabelByLabelId, { labelId });
+
+  return (
+    <LabelTodosView
+      labelId={labelId}
+      label={label}
+      incomplete={inCompleteTodosByLabel}
+      completed={completedTodosByLabel}
+    />
+  );
+}
+
+function LabelTodosNeon({ labelId }: { labelId: string }) {
+  const label = useNeonLabel(labelId);
+  const incomplete = useNeonTodosByLabel(labelId, "incomplete");
+  const completed = useNeonTodosByLabel(labelId, "completed");
+
+  return (
+    <LabelTodosView
+      labelId={labelId}
+      label={label.data}
+      incomplete={incomplete.data}
+      completed={completed.data}
+    />
+  );
+}
+
+export default function LabelTodos({
+  labelId,
+}: {
+  labelId: Id<"labels"> | string;
+}) {
+  if (isNeonDataBackend()) {
+    return <LabelTodosNeon labelId={String(labelId)} />;
+  }
+  return <LabelTodosConvex labelId={labelId as Id<"labels">} />;
 }

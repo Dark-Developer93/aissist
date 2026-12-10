@@ -52,6 +52,17 @@ export const neonApi = {
       request<TodoDto[]>(
         `/api/data/todos?projectId=${encodeURIComponent(projectId)}${status ? `&filter=${status}` : ""}`,
       ),
+    byLabel: (labelId: string, status?: "completed" | "incomplete") =>
+      request<TodoDto[]>(
+        `/api/data/todos?labelId=${encodeURIComponent(labelId)}${status ? `&filter=${status}` : ""}`,
+      ),
+    highPriority: () =>
+      request<TodoDto[]>("/api/data/todos?filter=high-priority"),
+    noDueDate: () => request<TodoDto[]>("/api/data/todos?filter=no-due-date"),
+    openCountsByLabel: () =>
+      request<Record<string, number>>(
+        "/api/data/todos?filter=open-counts-by-label",
+      ),
     byIds: (ids: string[]) =>
       request<TodoDto[]>("/api/data/todos", {
         method: "POST",
@@ -100,6 +111,15 @@ export const neonApi = {
       request<{ id: string }>("/api/data/labels", {
         method: "POST",
         body: JSON.stringify({ name }),
+      }),
+    rename: (id: string, name: string) =>
+      request<{ id: string }>(`/api/data/labels/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ name }),
+      }),
+    remove: (id: string) =>
+      request<{ id: string }>(`/api/data/labels/${id}`, {
+        method: "DELETE",
       }),
   },
   subTodos: {
@@ -187,5 +207,42 @@ export const neonApi = {
         method: "POST",
         body: JSON.stringify(body),
       }),
+    applyProposal: (proposal: unknown) =>
+      request<{ ok: true; message: string } | { ok: false; error: string }>(
+        "/api/ai/assistant/apply",
+        {
+          method: "POST",
+          body: JSON.stringify({ proposal }),
+        },
+      ),
+    createCapturedTasks: (
+      tasks: Array<{
+        title: string;
+        description?: string;
+        dueDate: number;
+        priority: number;
+        projectId?: string;
+      }>,
+    ) =>
+      request<{ ok: true; created: number } | { ok: false; error: string }>(
+        "/api/ai/assistant/capture-tasks",
+        {
+          method: "POST",
+          body: JSON.stringify({ tasks }),
+        },
+      ),
+  },
+  admin: {
+    me: () => request<{ isAdmin: boolean }>("/api/data/admin/me"),
+    activity: (opts?: { limit?: number; userId?: string; stats?: boolean }) => {
+      const params = new URLSearchParams();
+      if (opts?.limit !== undefined) params.set("limit", String(opts.limit));
+      if (opts?.userId) params.set("userId", opts.userId);
+      if (opts?.stats) params.set("stats", "1");
+      const qs = params.toString();
+      return request<unknown>(
+        `/api/data/admin/activity${qs ? `?${qs}` : ""}`,
+      );
+    },
   },
 };

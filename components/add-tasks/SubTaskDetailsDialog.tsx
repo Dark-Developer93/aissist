@@ -19,36 +19,37 @@ import {
   getTaskDialogOrigin,
 } from "@/lib/navigation/taskOrigin";
 import { formatDueDateTime, getPriorityLabel } from "@/utils";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import type { SubTodoDto, TodoDto } from "@/lib/data/types";
+import { useNeonLabel, useNeonProject } from "@/lib/query/hooks";
 
-/**
- * Lightweight details surface for a sub-task, with breadcrumbs:
- * Origin › Parent task › Project. Parent crumb closes this nested dialog.
- */
-export default function SubTaskDetailsDialog({
+type SubTask = Doc<"subTodos"> | SubTodoDto;
+type ParentTask = Doc<"todos"> | TodoDto;
+
+function SubTaskDetailsBody({
   subtask,
   parent,
+  projectName,
+  labelName,
+  projectId,
 }: {
-  subtask: Doc<"subTodos">;
-  parent: Doc<"todos">;
+  subtask: SubTask;
+  parent: ParentTask;
+  projectName?: string;
+  labelName?: string;
+  projectId: string;
 }) {
   const pathname = usePathname() || "/loggedin";
-  const project = useQuery(api.queries.projects.getProjectByProjectId, {
-    projectId: subtask.projectId,
-  });
-  const label = useQuery(api.queries.labels.getLabelByLabelId, {
-    labelId: subtask.labelId,
-  });
-
   const origin = getTaskDialogOrigin(pathname, {
-    projectName: project?.name,
-    labelName: label?.name,
+    projectName,
+    labelName,
   });
   const crumbs = buildTaskDetailCrumbs({
     origin,
     parent: { id: parent._id, name: parent.taskName },
-    project: project
-      ? { id: project._id, name: project.name }
-      : { id: subtask.projectId, name: "Project" },
+    project: projectName
+      ? { id: projectId, name: projectName }
+      : { id: projectId, name: "Project" },
   });
 
   return (
@@ -96,5 +97,71 @@ export default function SubTaskDetailsDialog({
         </dl>
       </div>
     </DialogContent>
+  );
+}
+
+function SubTaskDetailsNeon({
+  subtask,
+  parent,
+}: {
+  subtask: SubTask;
+  parent: ParentTask;
+}) {
+  const project = useNeonProject(subtask.projectId, true);
+  const label = useNeonLabel(subtask.labelId, true);
+  return (
+    <SubTaskDetailsBody
+      subtask={subtask}
+      parent={parent}
+      projectName={project.data?.name}
+      labelName={label.data?.name}
+      projectId={subtask.projectId}
+    />
+  );
+}
+
+function SubTaskDetailsConvex({
+  subtask,
+  parent,
+}: {
+  subtask: Doc<"subTodos">;
+  parent: Doc<"todos">;
+}) {
+  const project = useQuery(api.queries.projects.getProjectByProjectId, {
+    projectId: subtask.projectId,
+  });
+  const label = useQuery(api.queries.labels.getLabelByLabelId, {
+    labelId: subtask.labelId,
+  });
+  return (
+    <SubTaskDetailsBody
+      subtask={subtask}
+      parent={parent}
+      projectName={project?.name}
+      labelName={label?.name}
+      projectId={subtask.projectId}
+    />
+  );
+}
+
+/**
+ * Lightweight details surface for a sub-task, with breadcrumbs:
+ * Origin › Parent task › Project. Parent crumb closes this nested dialog.
+ */
+export default function SubTaskDetailsDialog({
+  subtask,
+  parent,
+}: {
+  subtask: SubTask;
+  parent: ParentTask;
+}) {
+  if (isNeonDataBackend()) {
+    return <SubTaskDetailsNeon subtask={subtask} parent={parent} />;
+  }
+  return (
+    <SubTaskDetailsConvex
+      subtask={subtask as Doc<"subTodos">}
+      parent={parent as Doc<"todos">}
+    />
   );
 }

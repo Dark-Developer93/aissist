@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertRuntimeDatabase, getDb, type AppDb } from "@/db/client";
 import { UnauthorizedError } from "@/lib/auth-errors";
+import { ensureSystemDefaults } from "@/lib/data/system";
 import { requireUser } from "@/lib/require-user";
 
 export type AuthedHandler = (
@@ -19,6 +20,8 @@ export async function withAuthedDb(
     assertRuntimeDatabase();
     const user = await requireUser();
     const db = getDb();
+    // Idempotent: empty DBs get the shared "Get Started" project/label.
+    await ensureSystemDefaults(db);
     return await handler(db, user.id, request);
   } catch (error) {
     if (error instanceof UnauthorizedError) {

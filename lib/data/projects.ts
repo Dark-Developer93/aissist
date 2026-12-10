@@ -52,6 +52,17 @@ export async function createProject(
   return id;
 }
 
+export class ProjectHasTasksError extends Error {
+  readonly code = "PROJECT_HAS_TASKS" as const;
+
+  constructor() {
+    super(
+      "Project still has tasks. Delete with ?withTasks=1 to remove the project and its tasks.",
+    );
+    this.name = "ProjectHasTasksError";
+  }
+}
+
 export async function deleteProject(
   db: AppDb,
   userId: string,
@@ -59,6 +70,16 @@ export async function deleteProject(
 ): Promise<string | null> {
   const project = await getOwnedUserProject(db, projectId, userId);
   if (!project) return null;
+
+  const taskRows = await db
+    .select({ id: todos.id })
+    .from(todos)
+    .where(and(eq(todos.projectId, projectId), eq(todos.userId, userId)))
+    .limit(1);
+  if (taskRows.length > 0) {
+    throw new ProjectHasTasksError();
+  }
+
   await deleteOwnedSubTodosForProject(db, projectId, userId);
   await db.delete(projects).where(eq(projects.id, projectId));
   return projectId;

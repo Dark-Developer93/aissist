@@ -12,31 +12,25 @@ import { PageHeader } from "@/components/ui/page-header";
 import { formatDate } from "@/utils";
 import Loading from "@/components/loading/Loading";
 import { isNeonDataBackend } from "@/lib/data/backend";
+import type { TodoDto } from "@/lib/data/types";
 import {
   useNeonOverdueTodos,
   useNeonTodayTodos,
   useNeonTodos,
 } from "@/lib/query/hooks";
+import type { Doc } from "@/convex/_generated/dataModel";
 
-const TodayTodos = () => {
-  const neon = isNeonDataBackend();
-  const tzOffsetMinutes = new Date().getTimezoneOffset();
-  const todos = useQuery(api.queries.todos.get);
-  const todayTodos = useQuery(api.queries.todos.todayTodos, {
-    tzOffsetMinutes,
-  });
-  const overdueTodos = useQuery(api.queries.todos.overdueTodos, {
-    tzOffsetMinutes,
-  });
+type TodoItem = Doc<"todos"> | TodoDto;
 
-  const neonAll = useNeonTodos(neon);
-  const neonToday = useNeonTodayTodos(tzOffsetMinutes, neon);
-  const neonOverdue = useNeonOverdueTodos(tzOffsetMinutes, neon);
-
-  const all = neon ? neonAll.data : todos;
-  const today = neon ? neonToday.data : todayTodos;
-  const overdue = neon ? neonOverdue.data : overdueTodos;
-
+function TodayTodosView({
+  all,
+  today,
+  overdue,
+}: {
+  all: TodoItem[] | undefined;
+  today: TodoItem[] | undefined;
+  overdue: TodoItem[] | undefined;
+}) {
   if (all === undefined || today === undefined || overdue === undefined) {
     return <Loading />;
   }
@@ -84,5 +78,41 @@ const TodayTodos = () => {
       </section>
     </div>
   );
-};
-export default TodayTodos;
+}
+
+function TodayTodosConvex() {
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
+  const todos = useQuery(api.queries.todos.get);
+  const todayTodos = useQuery(api.queries.todos.todayTodos, {
+    tzOffsetMinutes,
+  });
+  const overdueTodos = useQuery(api.queries.todos.overdueTodos, {
+    tzOffsetMinutes,
+  });
+  return (
+    <TodayTodosView
+      all={todos}
+      today={todayTodos}
+      overdue={overdueTodos}
+    />
+  );
+}
+
+function TodayTodosNeon() {
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
+  const neonAll = useNeonTodos();
+  const neonToday = useNeonTodayTodos(tzOffsetMinutes);
+  const neonOverdue = useNeonOverdueTodos(tzOffsetMinutes);
+  return (
+    <TodayTodosView
+      all={neonAll.data}
+      today={neonToday.data}
+      overdue={neonOverdue.data}
+    />
+  );
+}
+
+export default function TodayTodos() {
+  if (isNeonDataBackend()) return <TodayTodosNeon />;
+  return <TodayTodosConvex />;
+}

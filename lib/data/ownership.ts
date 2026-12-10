@@ -109,6 +109,25 @@ export async function getOwnedUserProject(
   return rows[0] ?? null;
 }
 
+export async function getOwnedUserLabel(
+  db: AppDb,
+  labelId: string,
+  userId: string,
+) {
+  const rows = await db
+    .select()
+    .from(labels)
+    .where(
+      and(
+        eq(labels.id, labelId),
+        eq(labels.type, "user"),
+        eq(labels.userId, userId),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 export async function getOwnedUserPreferences(db: AppDb, userId: string) {
   const rows = await db
     .select()

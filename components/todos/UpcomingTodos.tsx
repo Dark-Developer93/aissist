@@ -9,25 +9,20 @@ import Loading from "@/components/loading/Loading";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatDate } from "@/utils";
 import { isNeonDataBackend } from "@/lib/data/backend";
+import type { TodoDto } from "@/lib/data/types";
 import { useNeonOverdueTodos, useNeonTodosByDate } from "@/lib/query/hooks";
+import type { Doc } from "@/convex/_generated/dataModel";
 import Todos from "./Todos";
 
-const UpcomingTodos = () => {
-  const neon = isNeonDataBackend();
-  const tzOffsetMinutes = new Date().getTimezoneOffset();
-  const groupTodosByDate = useQuery(api.queries.todos.groupTodosByDate, {
-    tzOffsetMinutes,
-  });
-  const overdueTodos = useQuery(api.queries.todos.overdueTodos, {
-    tzOffsetMinutes,
-  });
+type TodoItem = Doc<"todos"> | TodoDto;
 
-  const neonGrouped = useNeonTodosByDate(tzOffsetMinutes, neon);
-  const neonOverdue = useNeonOverdueTodos(tzOffsetMinutes, neon);
-
-  const grouped = neon ? neonGrouped.data : groupTodosByDate;
-  const overdue = neon ? neonOverdue.data : overdueTodos;
-
+function UpcomingTodosView({
+  grouped,
+  overdue,
+}: {
+  grouped: Record<string, TodoItem[]> | undefined;
+  overdue: TodoItem[] | undefined;
+}) {
   if (grouped === undefined || overdue === undefined) {
     return <Loading />;
   }
@@ -80,6 +75,31 @@ const UpcomingTodos = () => {
       </div>
     </div>
   );
-};
+}
 
-export default UpcomingTodos;
+function UpcomingTodosConvex() {
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
+  const groupTodosByDate = useQuery(api.queries.todos.groupTodosByDate, {
+    tzOffsetMinutes,
+  });
+  const overdueTodos = useQuery(api.queries.todos.overdueTodos, {
+    tzOffsetMinutes,
+  });
+  return (
+    <UpcomingTodosView grouped={groupTodosByDate} overdue={overdueTodos} />
+  );
+}
+
+function UpcomingTodosNeon() {
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
+  const neonGrouped = useNeonTodosByDate(tzOffsetMinutes);
+  const neonOverdue = useNeonOverdueTodos(tzOffsetMinutes);
+  return (
+    <UpcomingTodosView grouped={neonGrouped.data} overdue={neonOverdue.data} />
+  );
+}
+
+export default function UpcomingTodos() {
+  if (isNeonDataBackend()) return <UpcomingTodosNeon />;
+  return <UpcomingTodosConvex />;
+}

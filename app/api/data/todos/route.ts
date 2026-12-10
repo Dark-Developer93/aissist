@@ -2,12 +2,17 @@ import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
 import {
   createTodo,
   countTodos,
+  getOpenTodoCountsByLabel,
   getTodosByIds,
   groupTodosByDate,
   listCompletedTodos,
+  listCompletedTodosByLabelId,
   listCompletedTodosByProjectId,
+  listHighPriorityTodos,
   listIncompleteTodos,
+  listIncompleteTodosByLabelId,
   listIncompleteTodosByProjectId,
+  listNoDueDateTodos,
   listOverdueTodos,
   listTodayTodos,
   listTodos,
@@ -23,6 +28,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const filter = searchParams.get("filter");
     const projectId = searchParams.get("projectId");
+    const labelId = searchParams.get("labelId");
     const tzRaw = searchParams.get("tzOffsetMinutes");
     const tzOffsetMinutes =
       tzRaw === null || tzRaw === "" ? undefined : Number(tzRaw);
@@ -41,6 +47,13 @@ export async function GET(request: Request) {
       return jsonOk(await listTodosByProjectId(db, userId, projectId));
     }
 
+    if (labelId) {
+      if (filter === "completed") {
+        return jsonOk(await listCompletedTodosByLabelId(db, userId, labelId));
+      }
+      return jsonOk(await listIncompleteTodosByLabelId(db, userId, labelId));
+    }
+
     switch (filter) {
       case "completed":
         return jsonOk(await listCompletedTodos(db, userId));
@@ -54,6 +67,12 @@ export async function GET(request: Request) {
         return jsonOk(await listOverdueTodos(db, userId, tzOffsetMinutes));
       case "by-date":
         return jsonOk(await groupTodosByDate(db, userId, tzOffsetMinutes));
+      case "high-priority":
+        return jsonOk(await listHighPriorityTodos(db, userId));
+      case "no-due-date":
+        return jsonOk(await listNoDueDateTodos(db, userId));
+      case "open-counts-by-label":
+        return jsonOk(await getOpenTodoCountsByLabel(db, userId));
       case null:
       case "":
         return jsonOk(await listTodos(db, userId));

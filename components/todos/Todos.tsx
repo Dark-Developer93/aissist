@@ -17,24 +17,16 @@ interface TodosProps {
   isoverdue?: boolean;
 }
 
-const Todos = ({ items, isoverdue }: TodosProps) => {
+function TodosConvex({ items, isoverdue }: TodosProps) {
   const { toast } = useToast();
-  const neon = isNeonDataBackend();
   const checkATodo = useMutation(api.queries.todos.checkATodo);
   const unCheckATodo = useMutation(api.queries.todos.unCheckATodo);
-  const toggleNeon = useToggleTodoMutation();
-
   const [loadingTasks, setLoadingTasks] = useState<Record<string, boolean>>({});
 
   const handleOnChangeTodo = async (task: TodoItem) => {
     setLoadingTasks((prev) => ({ ...prev, [task._id]: true }));
     try {
-      if (neon) {
-        await toggleNeon.mutateAsync({
-          taskId: task._id,
-          isCompleted: !task.isCompleted,
-        });
-      } else if (task.isCompleted) {
+      if (task.isCompleted) {
         await unCheckATodo({ taskId: task._id as Doc<"todos">["_id"] });
       } else {
         await checkATodo({ taskId: task._id as Doc<"todos">["_id"] });
@@ -61,6 +53,45 @@ const Todos = ({ items, isoverdue }: TodosProps) => {
       details={<AddTaskDialog data={task as Doc<"todos">} />}
     />
   ));
-};
+}
 
-export default Todos;
+function TodosNeon({ items, isoverdue }: TodosProps) {
+  const { toast } = useToast();
+  const toggleNeon = useToggleTodoMutation();
+  const [loadingTasks, setLoadingTasks] = useState<Record<string, boolean>>({});
+
+  const handleOnChangeTodo = async (task: TodoItem) => {
+    setLoadingTasks((prev) => ({ ...prev, [task._id]: true }));
+    try {
+      await toggleNeon.mutateAsync({
+        taskId: task._id,
+        isCompleted: !task.isCompleted,
+      });
+      if (!task.isCompleted) {
+        toast({
+          title: "Task completed",
+          duration: 3000,
+        });
+      }
+    } finally {
+      setLoadingTasks((prev) => ({ ...prev, [task._id]: false }));
+    }
+  };
+
+  return items.map((task) => (
+    <Task
+      key={task._id}
+      data={task as Doc<"todos">}
+      isCompleted={task.isCompleted}
+      isoverdue={isoverdue}
+      handleOnChange={() => handleOnChangeTodo(task)}
+      isLoading={loadingTasks[task._id]}
+      details={<AddTaskDialog data={task as Doc<"todos">} />}
+    />
+  ));
+}
+
+export default function Todos(props: TodosProps) {
+  if (isNeonDataBackend()) return <TodosNeon {...props} />;
+  return <TodosConvex {...props} />;
+}

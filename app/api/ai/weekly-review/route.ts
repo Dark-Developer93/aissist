@@ -6,6 +6,7 @@ import { trackedGenerateText } from "@/lib/ai/tracking";
 import {
   bucketWeeklyTasks,
   summarizeWeek,
+  weekRangeLabel,
 } from "@/convex/lib/smart/weeklyReview";
 import { isValidTzOffset } from "@/convex/lib/dates";
 
@@ -47,7 +48,9 @@ export async function POST(request: Request) {
     );
     const stats = summarizeWeek(buckets);
 
-    let narrative: string | null = null;
+    let narrative =
+      "Here's a look at your week based on completed and slipped tasks.";
+    let suggestions: string[] = [];
     if (body.useAi !== false) {
       await assertNotRateLimited(db, userId);
       try {
@@ -55,15 +58,60 @@ export async function POST(request: Request) {
           db,
           { userId, feature: "weekly_review" },
           {
-            contents: `Write a short weekly review (3-5 sentences) from this JSON:\n${JSON.stringify(stats)}`,
+            contents: [
+              "You help with a weekly task review.",
+              "Reply with JSON only:",
+              '{ "summary": "2-3 sentences", "suggestions": ["next week idea", ...] }',
+              "Max 4 suggestions. Be specific and kind. No markdown.",
+              `Stats: ${JSON.stringify(stats)}`,
+            ].join("\n"),
           },
         );
-        narrative = text.trim();
+        const match = text.match(/\{[\s\S]*\}/);
+        if (match) {
+          const parsed = JSON.parse(match[0]) as {
+            summary?: unknown;
+            suggestions?: unknown;
+          };
+          if (typeof parsed.summary === "string" && parsed.summary.trim()) {
+            narrative = parsed.summary.trim();
+          }
+          if (Array.isArray(parsed.suggestions)) {
+            suggestions = parsed.suggestions
+              .filter((s): s is string => typeof s === "string")
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .slice(0, 4);
+          }
+        }
       } catch (error) {
         console.error("weekly-review AI failed", error);
       }
     }
 
-    return jsonOk({ buckets, stats, narrative });
+    if (suggestions.length === 0) {
+      if (stats.slippedCount > 0) {
+        suggestions.push("Reschedule or break down the slipped tasks.");
+      }
+      suggestions.push("Pick one high-priority open task for Monday.");
+    }
+
+    return jsonOk({
+      range: weekRangeLabel(buckets, body.tzOffsetMinutes),
+      stats,
+      completed: buckets.completed.slice(0, 10).map((t) => ({
+        id: t.id,
+        title: t.title,
+        projectName: t.projectName,
+      })),
+      slipped: buckets.slipped.slice(0, 10).map((t) => ({
+        id: t.id,
+        title: t.title,
+        dueDate: t.dueDate,
+        projectName: t.projectName,
+      })),
+      narrative,
+      suggestions,
+    });
   });
 }

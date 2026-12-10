@@ -19,18 +19,20 @@ import {
 } from "@/components/ui/dialog";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { useRenameLabelMutation } from "@/lib/query/hooks";
 
-export default function RenameLabel({
-  labelId,
+type FormValues = { name: string };
+
+function RenameLabelDialog({
   currentName,
+  onRename,
 }: {
-  labelId: Id<"labels">;
   currentName: string;
+  onRename: (name: string) => Promise<boolean>;
 }) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const renameLabel = useMutation(api.queries.labels.renameLabel);
-  type FormValues = { name: string };
   const form = useForm<FormValues>({
     defaultValues: { name: currentName },
   });
@@ -41,8 +43,8 @@ export default function RenameLabel({
       setOpen(false);
       return;
     }
-    const result = await renameLabel({ labelId, name: trimmed });
-    if (!result) {
+    const ok = await onRename(trimmed);
+    if (!ok) {
       toast({
         title: "Couldn't rename the label. Please try again.",
         duration: 3000,
@@ -111,5 +113,63 @@ export default function RenameLabel({
         </DialogHeader>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function RenameLabelNeon({
+  labelId,
+  currentName,
+}: {
+  labelId: string;
+  currentName: string;
+}) {
+  const rename = useRenameLabelMutation();
+  return (
+    <RenameLabelDialog
+      currentName={currentName}
+      onRename={async (name) => {
+        await rename.mutateAsync({ id: labelId, name });
+        return true;
+      }}
+    />
+  );
+}
+
+function RenameLabelConvex({
+  labelId,
+  currentName,
+}: {
+  labelId: Id<"labels">;
+  currentName: string;
+}) {
+  const renameLabel = useMutation(api.queries.labels.renameLabel);
+  return (
+    <RenameLabelDialog
+      currentName={currentName}
+      onRename={async (name) => {
+        const result = await renameLabel({ labelId, name });
+        return Boolean(result);
+      }}
+    />
+  );
+}
+
+export default function RenameLabel({
+  labelId,
+  currentName,
+}: {
+  labelId: Id<"labels"> | string;
+  currentName: string;
+}) {
+  if (isNeonDataBackend()) {
+    return (
+      <RenameLabelNeon labelId={String(labelId)} currentName={currentName} />
+    );
+  }
+  return (
+    <RenameLabelConvex
+      labelId={labelId as Id<"labels">}
+      currentName={currentName}
+    />
   );
 }

@@ -9,14 +9,13 @@ import Loading from "@/components/loading/Loading";
 import { PageHeader } from "@/components/ui/page-header";
 import AddProjectDialog from "@/components/projects/AddProjectDialog";
 import { isNeonDataBackend } from "@/lib/data/backend";
+import type { ProjectDto } from "@/lib/data/types";
 import { useNeonProjects } from "@/lib/query/hooks";
+import type { Doc } from "@/convex/_generated/dataModel";
 
-export default function ProjectList() {
-  const neon = isNeonDataBackend();
-  const projects = useQuery(api.queries.projects.getProjects);
-  const neonProjects = useNeonProjects(neon);
-  const list = neon ? neonProjects.data : projects;
+type ProjectItem = Doc<"projects"> | ProjectDto;
 
+function ProjectListView({ list }: { list: ProjectItem[] | undefined }) {
   if (list === undefined) {
     return (
       <Loading
@@ -68,4 +67,19 @@ export default function ProjectList() {
       )}
     </div>
   );
+}
+
+function ProjectListConvex() {
+  const projects = useQuery(api.queries.projects.getProjects);
+  return <ProjectListView list={projects} />;
+}
+
+function ProjectListNeon() {
+  const neonProjects = useNeonProjects();
+  return <ProjectListView list={neonProjects.data} />;
+}
+
+export default function ProjectList() {
+  if (isNeonDataBackend()) return <ProjectListNeon />;
+  return <ProjectListConvex />;
 }

@@ -9,15 +9,16 @@ import { Button } from "@/components/ui/button";
 import ConfirmationDialog from "@/components/confirmation-dialog/ConfirmationDialog";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { useDeleteLabelMutation } from "@/lib/query/hooks";
 
-export default function DeleteLabel({ labelId }: { labelId: Id<"labels"> }) {
+function DeleteLabelButton({ onDelete }: { onDelete: () => Promise<boolean> }) {
   const router = useRouter();
   const { toast } = useToast();
-  const deleteLabel = useMutation(api.queries.labels.deleteLabel);
 
   const handleDelete = async () => {
     try {
-      const deleted = await deleteLabel({ labelId });
+      const deleted = await onDelete();
       if (!deleted) {
         toast({
           title: "Couldn't delete the label. Please try again.",
@@ -50,4 +51,39 @@ export default function DeleteLabel({ labelId }: { labelId: Id<"labels"> }) {
       onConfirm={handleDelete}
     />
   );
+}
+
+function DeleteLabelNeon({ labelId }: { labelId: string }) {
+  const deleteLabel = useDeleteLabelMutation();
+  return (
+    <DeleteLabelButton
+      onDelete={async () => {
+        await deleteLabel.mutateAsync(labelId);
+        return true;
+      }}
+    />
+  );
+}
+
+function DeleteLabelConvex({ labelId }: { labelId: Id<"labels"> }) {
+  const deleteLabel = useMutation(api.queries.labels.deleteLabel);
+  return (
+    <DeleteLabelButton
+      onDelete={async () => {
+        const deleted = await deleteLabel({ labelId });
+        return Boolean(deleted);
+      }}
+    />
+  );
+}
+
+export default function DeleteLabel({
+  labelId,
+}: {
+  labelId: Id<"labels"> | string;
+}) {
+  if (isNeonDataBackend()) {
+    return <DeleteLabelNeon labelId={String(labelId)} />;
+  }
+  return <DeleteLabelConvex labelId={labelId as Id<"labels">} />;
 }

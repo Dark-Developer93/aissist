@@ -11,44 +11,26 @@ import {
   type QuickFilterId,
 } from "@/components/labels/quickFilters";
 import { buildNestedPageCrumbs } from "@/lib/navigation/taskOrigin";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import type { TodoDto } from "@/lib/data/types";
+import {
+  useNeonHighPriorityTodos,
+  useNeonNoDueDateTodos,
+  useNeonOverdueTodos,
+  useNeonTodayTodos,
+} from "@/lib/query/hooks";
+import type { Doc } from "@/convex/_generated/dataModel";
 
-export default function FilterTodos({ filterId }: { filterId: QuickFilterId }) {
-  const tzOffsetMinutes = new Date().getTimezoneOffset();
+type TodoItem = Doc<"todos"> | TodoDto;
+
+function FilterTodosView({
+  filterId,
+  items,
+}: {
+  filterId: QuickFilterId;
+  items: TodoItem[] | undefined;
+}) {
   const filter = getQuickFilter(filterId);
-
-  const dueToday = useQuery(
-    api.queries.todos.todayTodos,
-    filterId === "due-today" ? { tzOffsetMinutes } : "skip",
-  );
-  const overdue = useQuery(
-    api.queries.todos.overdueTodos,
-    filterId === "overdue" ? { tzOffsetMinutes } : "skip",
-  );
-  const highPriority = useQuery(
-    api.queries.todos.highPriorityTodos,
-    filterId === "high-priority" ? {} : "skip",
-  );
-  const noDueDate = useQuery(
-    api.queries.todos.noDueDateTodos,
-    filterId === "no-due-date" ? {} : "skip",
-  );
-
-  const items = (() => {
-    switch (filterId) {
-      case "due-today":
-        return dueToday;
-      case "overdue":
-        return overdue;
-      case "high-priority":
-        return highPriority;
-      case "no-due-date":
-        return noDueDate;
-      default: {
-        const exhaustiveCheck: never = filterId;
-        return exhaustiveCheck;
-      }
-    }
-  })();
 
   if (!filter || items === undefined) {
     return <Loading />;
@@ -86,4 +68,80 @@ export default function FilterTodos({ filterId }: { filterId: QuickFilterId }) {
       </div>
     </div>
   );
+}
+
+function FilterTodosConvex({ filterId }: { filterId: QuickFilterId }) {
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
+
+  const dueToday = useQuery(
+    api.queries.todos.todayTodos,
+    filterId === "due-today" ? { tzOffsetMinutes } : "skip",
+  );
+  const overdue = useQuery(
+    api.queries.todos.overdueTodos,
+    filterId === "overdue" ? { tzOffsetMinutes } : "skip",
+  );
+  const highPriority = useQuery(
+    api.queries.todos.highPriorityTodos,
+    filterId === "high-priority" ? {} : "skip",
+  );
+  const noDueDate = useQuery(
+    api.queries.todos.noDueDateTodos,
+    filterId === "no-due-date" ? {} : "skip",
+  );
+
+  const items = (() => {
+    switch (filterId) {
+      case "due-today":
+        return dueToday;
+      case "overdue":
+        return overdue;
+      case "high-priority":
+        return highPriority;
+      case "no-due-date":
+        return noDueDate;
+      default: {
+        const exhaustiveCheck: never = filterId;
+        return exhaustiveCheck;
+      }
+    }
+  })();
+
+  return <FilterTodosView filterId={filterId} items={items} />;
+}
+
+function FilterTodosNeon({ filterId }: { filterId: QuickFilterId }) {
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
+
+  const dueToday = useNeonTodayTodos(
+    tzOffsetMinutes,
+    filterId === "due-today",
+  );
+  const overdue = useNeonOverdueTodos(tzOffsetMinutes, filterId === "overdue");
+  const highPriority = useNeonHighPriorityTodos(filterId === "high-priority");
+  const noDueDate = useNeonNoDueDateTodos(filterId === "no-due-date");
+
+  const items = (() => {
+    switch (filterId) {
+      case "due-today":
+        return dueToday.data;
+      case "overdue":
+        return overdue.data;
+      case "high-priority":
+        return highPriority.data;
+      case "no-due-date":
+        return noDueDate.data;
+      default: {
+        const exhaustiveCheck: never = filterId;
+        return exhaustiveCheck;
+      }
+    }
+  })();
+
+  return <FilterTodosView filterId={filterId} items={items} />;
+}
+
+export default function FilterTodos({ filterId }: { filterId: QuickFilterId }) {
+  if (isNeonDataBackend()) return <FilterTodosNeon filterId={filterId} />;
+  return <FilterTodosConvex filterId={filterId} />;
 }

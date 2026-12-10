@@ -32,5 +32,20 @@ export const queryKeys = {
     export: ["preferences", "export"] as const,
   },
   search: (q: string) => ["search", q] as const,
-  activity: ["ai-activity"] as const,
+  activity: {
+    list: (userId?: string | null) =>
+      ["ai-activity", "list", userId ?? "all"] as const,
+    stats: (userId?: string | null) =>
+      ["ai-activity", "stats", userId ?? "all"] as const,
+    me: ["ai-activity", "me"] as const,
+  },
+  todosByLabel: {
+    incomplete: (labelId: string) =>
+      ["todos", "label", labelId, "incomplete"] as const,
+    completed: (labelId: string) =>
+      ["todos", "label", labelId, "completed"] as const,
+  },
+  openCountsByLabel: ["todos", "open-counts-by-label"] as const,
+  highPriority: ["todos", "high-priority"] as const,
+  noDueDate: ["todos", "no-due-date"] as const,
 };
