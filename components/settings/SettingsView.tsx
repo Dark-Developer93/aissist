@@ -319,10 +319,11 @@ export default function SettingsView() {
           <div className="flex items-center justify-between gap-4">
             <div className="space-y-0.5">
               <Label htmlFor="auto-suggest" className="text-brand-ink">
-                Auto-suggest on new tasks
+                Smart add & auto-suggest
               </Label>
               <p className="text-xs text-brand-muted">
-                Suggest project, label, and priority from similar tasks.
+                Parse natural language on Enter/submit (date, time, priority)
+                and suggest project, label, and priority from similar tasks.
               </p>
             </div>
             <Switch

@@ -65,9 +65,6 @@ const UpcomingTodos = () => {
                 </p>
                 <div className="surface-paper px-3 sm:px-4">
                   <Todos items={items} />
-                  <div className="border-t border-brand-ink/5 py-2">
-                    <AddTaskWrapper />
-                  </div>
                 </div>
               </section>
             );

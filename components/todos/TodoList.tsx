@@ -4,10 +4,11 @@ import { useQuery } from "convex/react";
 
 import { api } from "@/convex/_generated/api";
 import { PageHeader } from "@/components/ui/page-header";
+import AddTaskEmptyCta from "@/components/add-tasks/AddTaskEmptyCta";
+import AddTaskWrapper from "../add-tasks/AddTaskWrapper";
 import CompletedTodos from "./CompletedTodos";
 import Todos from "./Todos";
 import Loading from "../loading/Loading";
-import AddTaskWrapper from "../add-tasks/AddTaskWrapper";
 
 const TodoList = () => {
   const todos = useQuery(api.queries.todos.get);
@@ -37,18 +38,21 @@ const TodoList = () => {
         }
       />
       <div className="surface-paper px-3 py-1 sm:px-4">
+        <div className="border-b border-brand-ink/5 py-2">
+          <AddTaskWrapper />
+        </div>
         {inCompleteTodos.length === 0 ? (
-          <p className="px-1 py-8 text-center text-sm text-brand-muted">
-            Your inbox is clear. Add a task below to get started.
-          </p>
+          <div className="flex flex-col items-center px-1 py-8 text-center">
+            <p className="text-sm text-brand-muted">
+              Your inbox is clear. Add a task to get started.
+            </p>
+            <AddTaskEmptyCta />
+          </div>
         ) : (
           <div className="flex flex-col">
             <Todos items={inCompleteTodos} />
           </div>
         )}
-        <div className="border-t border-brand-ink/5 py-2">
-          <AddTaskWrapper />
-        </div>
         {completedTodos.length > 0 ? (
           <div className="flex flex-col border-t border-brand-ink/5">
             <Todos items={completedTodos} />

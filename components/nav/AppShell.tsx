@@ -13,7 +13,8 @@ interface AppShellProps {
 
 /**
  * Shared chrome for every authenticated page: cream canvas, ink sidebar,
- * sticky top bar. Keeps marketing and app on the same visual system.
+ * sticky top bar. On desktop the sidebar is locked to the viewport while
+ * only the main column scrolls; mobile keeps document scrolling.
  */
 const AppShell = ({
   children,
@@ -22,9 +23,9 @@ const AppShell = ({
   contentClassName,
 }: AppShellProps) => {
   return (
-    <div className="grid min-h-screen w-full bg-brand-cream md:grid-cols-[240px_1fr] lg:grid-cols-[272px_1fr]">
+    <div className="grid min-h-screen w-full bg-brand-cream md:h-dvh md:grid-cols-[240px_1fr] md:overflow-hidden lg:grid-cols-[272px_1fr]">
       <Sidebar />
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-col md:min-h-0 md:overflow-y-auto">
         <MobileNav navTitle={navTitle} navLink={navLink} />
         <main
           className={cn(

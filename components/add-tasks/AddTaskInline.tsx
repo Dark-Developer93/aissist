@@ -77,10 +77,18 @@ export default function AddTaskInline({
   setShowAddTask,
   parentTask,
   projectId: myProjectId,
+  initialTaskName = "",
+  dueToday = false,
+  autoFocus = false,
+  variant = "inline",
 }: {
   setShowAddTask: Dispatch<SetStateAction<boolean>>;
   parentTask?: Doc<"todos">;
   projectId?: Id<"projects">;
+  initialTaskName?: string;
+  dueToday?: boolean;
+  autoFocus?: boolean;
+  variant?: "inline" | "dialog";
 }) {
   const { toast } = useToast();
   const { preferences } = usePreferences();
@@ -88,6 +96,7 @@ export default function AddTaskInline({
   const labels = useQuery(api.queries.labels.getLabels) ?? [];
   const defaultProject = useQuery(api.queries.projects.getDefaultProject);
   const defaultLabel = useQuery(api.queries.labels.getDefaultLabel);
+  const taskNameRef = useRef<HTMLInputElement | null>(null);
 
   const labelId = parentTask?.labelId || defaultLabel?._id || "";
   const priority = parentTask?.priority?.toString() || "2";
@@ -105,11 +114,20 @@ export default function AddTaskInline({
   const checkDuplicates = useAction(api.smart.duplicates.check);
   const suggestMeta = useAction(api.smart.suggest.meta);
 
+  const initialDue = (() => {
+    if (dueToday) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      return today;
+    }
+    return new Date();
+  })();
+
   const defaultValues = {
-    taskName: "",
+    taskName: initialTaskName,
     description: "",
     priority,
-    dueDate: new Date(),
+    dueDate: initialDue,
     projectId,
     labelId,
   };
@@ -150,6 +168,20 @@ export default function AddTaskInline({
   }, [form, projectId, labelId]);
 
   useEffect(() => {
+    if (initialTaskName) {
+      form.setValue("taskName", initialTaskName);
+    }
+  }, [form, initialTaskName]);
+
+  useEffect(() => {
+    if (!autoFocus) return undefined;
+    const id = window.setTimeout(() => {
+      taskNameRef.current?.focus();
+    }, 50);
+    return () => window.clearTimeout(id);
+  }, [autoFocus]);
+
+  useEffect(() => {
     return () => {
       if (suggestTimer.current) clearTimeout(suggestTimer.current);
     };
@@ -178,10 +210,18 @@ export default function AddTaskInline({
       title: parentId ? "Sub-task added" : "Task added",
       duration: 3000,
     });
-    form.reset({ ...defaultValues });
+    form.reset({
+      ...defaultValues,
+      taskName: "",
+      projectId: form.getValues("projectId") || projectId,
+      labelId: form.getValues("labelId") || labelId,
+    });
     setQuickPreview(null);
     setDuplicateState(null);
     setMetaSuggestion(null);
+    if (variant === "dialog") {
+      setShowAddTask(false);
+    }
   };
 
   const runDuplicateGate = async (values: FormValues) => {
@@ -207,11 +247,57 @@ export default function AddTaskInline({
     }
   };
 
+  const mergeParsedIntoValues = (
+    values: FormValues,
+    parsed: {
+      title: string;
+      dueDate: number | null;
+      priority: number | null;
+      projectId: string | null;
+      labelId: string | null;
+    },
+  ): FormValues => ({
+    taskName: parsed.title.trim() || values.taskName,
+    description: values.description,
+    dueDate: parsed.dueDate ? new Date(parsed.dueDate) : values.dueDate,
+    priority:
+      parsed.priority != null
+        ? getPriorityString(parsed.priority)
+        : values.priority,
+    projectId: parsed.projectId || values.projectId,
+    labelId: parsed.labelId || values.labelId,
+  });
+
   async function onSubmit(values: FormValues) {
     if (!values.projectId || !values.labelId) {
       return;
     }
     try {
+      // Quick add: when AI helpers are on, parse NL first then save.
+      // Fall back to plain text if parse is off or fails.
+      if (!parentId && preferences.autoSuggestOnNewTasks) {
+        setParsing(true);
+        try {
+          const parsed = await parseQuickAdd({
+            text: values.taskName,
+            tzOffsetMinutes: new Date().getTimezoneOffset(),
+          });
+          if (parsed.title.trim()) {
+            const merged = mergeParsedIntoValues(values, parsed);
+            form.setValue("taskName", merged.taskName);
+            form.setValue("dueDate", merged.dueDate);
+            form.setValue("priority", merged.priority);
+            form.setValue("projectId", merged.projectId);
+            form.setValue("labelId", merged.labelId);
+            await runDuplicateGate(merged);
+            return;
+          }
+        } catch {
+          // Fall through to plain save.
+        } finally {
+          setParsing(false);
+        }
+      }
       await runDuplicateGate(values);
     } catch {
       toast({
@@ -225,6 +311,13 @@ export default function AddTaskInline({
     const text = form.getValues("taskName");
     if (!text.trim()) {
       toast({ title: "Type a task first", duration: 2000 });
+      return;
+    }
+    if (!preferences.autoSuggestOnNewTasks) {
+      toast({
+        title: "Smart add is off in Settings",
+        duration: 3000,
+      });
       return;
     }
     setParsing(true);
@@ -365,7 +458,10 @@ export default function AddTaskInline({
       <Form {...form}>
         <form
           onSubmit={form.handleSubmit(onSubmit)}
-          className="space-y-2 border-2 p-2 border-gray-200 my-2 rounded-xl px-3 pt-4 border-foreground/20"
+          className={cn(
+            "space-y-3 rounded-xl border border-brand-ink/10 bg-brand-paper p-3 shadow-soft",
+            variant === "dialog" && "border-0 p-0 shadow-none",
+          )}
         >
           <FormField
             control={form.control}
@@ -373,13 +469,17 @@ export default function AddTaskInline({
             render={({ field }) => (
               <FormItem>
                 <FormControl>
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Input
                       id="taskName"
                       type="text"
                       placeholder='Task name, or "call Sam tomorrow 3pm p1 #work"'
-                      className="border-0 font-semibold text-lg"
+                      className="min-w-0 flex-1 border-0 bg-transparent font-display text-base font-semibold text-brand-ink shadow-none focus-visible:ring-0 md:text-lg"
                       {...field}
+                      ref={(element) => {
+                        field.ref(element);
+                        taskNameRef.current = element;
+                      }}
                       onChange={(event) => {
                         field.onChange(event);
                         scheduleMetaSuggest(event.target.value);
@@ -388,12 +488,12 @@ export default function AddTaskInline({
                     {!parentId && (
                       <Button
                         type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="shrink-0"
-                        title="Parse natural language"
-                        aria-label="Parse natural language"
-                        disabled={parsing}
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0 gap-1.5 border-brand-ink/15 bg-brand-cream/60 text-brand-ink hover:bg-brand-accent/20"
+                        title="Parse natural language into date, time, priority, project, and label"
+                        aria-label="Smart add — parse natural language"
+                        disabled={parsing || !preferences.autoSuggestOnNewTasks}
                         onClick={handleParse}
                       >
                         <Sparkles
@@ -401,7 +501,9 @@ export default function AddTaskInline({
                             "h-4 w-4 text-brand-accentDark",
                             parsing && "animate-pulse",
                           )}
+                          aria-hidden
                         />
+                        Smart add
                       </Button>
                     )}
                   </div>
@@ -455,11 +557,14 @@ export default function AddTaskInline({
               <FormItem>
                 <FormControl>
                   <div className="flex items-start gap-2">
-                    <Text className="h-4 w-4 text-brand-accentDark" />
+                    <Text
+                      className="mt-2.5 h-4 w-4 text-brand-accentDark"
+                      aria-hidden
+                    />
                     <Textarea
                       id="description"
                       placeholder="Description"
-                      className="resize-none"
+                      className="resize-none border-brand-ink/10 bg-brand-cream/40"
                       {...field}
                     />
                   </div>
@@ -467,7 +572,7 @@ export default function AddTaskInline({
               </FormItem>
             )}
           />
-          <div className="flex flex-wrap gap-4">
+          <div className="flex flex-wrap gap-3">
             <FormField
               control={form.control}
               name="dueDate"
@@ -479,7 +584,7 @@ export default function AddTaskInline({
                         <Button
                           variant="outline"
                           className={cn(
-                            "flex gap-2 border-brand-ink/15 bg-brand-paper pl-3 font-normal hover:bg-brand-ink/5",
+                            "flex gap-2 border-brand-ink/15 bg-brand-cream/40 pl-3 font-normal hover:bg-brand-ink/5",
                             !field.value && "text-brand-muted",
                           )}
                         >
@@ -523,7 +628,7 @@ export default function AddTaskInline({
                     }
                   >
                     <FormControl>
-                      <SelectTrigger className="gap-2">
+                      <SelectTrigger className="gap-2 border-brand-ink/15 bg-brand-cream/40">
                         <List className="h-4 w-4 text-brand-accentDark" />
                         <SelectValue placeholder="Select a Priority" />
                       </SelectTrigger>
@@ -548,7 +653,7 @@ export default function AddTaskInline({
                 <FormItem>
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
-                      <SelectTrigger className="gap-2">
+                      <SelectTrigger className="gap-2 border-brand-ink/15 bg-brand-cream/40">
                         <Tag className="h-4 w-4 text-brand-accentDark" />
                         <SelectValue placeholder="Select a Label" />
                       </SelectTrigger>
@@ -567,7 +672,7 @@ export default function AddTaskInline({
               )}
             />
           </div>
-          <CardFooter className="flex-col lg:flex-row lg:justify-between gap-2 border-t-2 p-0 pt-3">
+          <CardFooter className="flex-col gap-2 border-t border-brand-ink/10 p-0 pt-3 lg:flex-row lg:justify-between">
             <div className="w-full lg:w-1/3">
               <FormField
                 control={form.control}
@@ -576,7 +681,7 @@ export default function AddTaskInline({
                   <FormItem>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="border-brand-ink/15 bg-brand-cream/40">
                           <Inbox className="h-4 w-4 text-brand-accentDark" />
                           <SelectValue placeholder="Select a Project" />
                         </SelectTrigger>
@@ -595,9 +700,9 @@ export default function AddTaskInline({
                 )}
               />
             </div>
-            <div className="flex gap-3 self-end">
+            <div className="flex gap-2 self-end">
               <Button
-                className="bg-gray-300/40 text-gray-950 px-6 hover:bg-gray-300"
+                className="border-brand-ink/15 bg-brand-cream/60 px-5 text-brand-ink hover:bg-brand-ink/5"
                 variant="outline"
                 type="button"
                 onClick={() => setShowAddTask(false)}
@@ -605,11 +710,11 @@ export default function AddTaskInline({
                 Cancel
               </Button>
               <Button
-                className="px-6"
+                className="bg-brand-ink px-5 text-brand-cream hover:bg-brand-ink/90"
                 type="submit"
-                disabled={!!quickPreview || !!duplicateState}
+                disabled={!!quickPreview || !!duplicateState || parsing}
               >
-                Add task
+                {parsing ? "Smart add…" : "Add task"}
               </Button>
             </div>
           </CardFooter>

@@ -5,6 +5,8 @@ import { SessionProvider } from "next-auth/react";
 import { Session } from "next-auth";
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 
+import { AddTaskProvider } from "@/components/add-tasks/AddTaskProvider";
+import AddTaskFab from "@/components/add-tasks/AddTaskFab";
 import { PreferencesProvider } from "@/components/providers/PreferencesProvider";
 import { useConvexAuth } from "../../hooks/useConvexAuth";
 
@@ -20,7 +22,12 @@ export function Provider({
   return (
     <SessionProvider session={session}>
       <ConvexProviderWithAuth client={convex} useAuth={useConvexAuth}>
-        <PreferencesProvider>{children}</PreferencesProvider>
+        <PreferencesProvider>
+          <AddTaskProvider>
+            {children}
+            <AddTaskFab />
+          </AddTaskProvider>
+        </PreferencesProvider>
       </ConvexProviderWithAuth>
     </SessionProvider>
   );

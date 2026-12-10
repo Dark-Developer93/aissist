@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Search } from "lucide-react";
+import { Loader2, Plus, Search } from "lucide-react";
 import { useAction } from "convex/react";
 
 import Todos from "@/components/todos/Todos";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { useAddTask } from "@/components/add-tasks/AddTaskProvider";
 import { api } from "@/convex/_generated/api";
 import { Doc } from "@/convex/_generated/dataModel";
 
@@ -15,6 +17,7 @@ type SearchStatus = "idle" | "loading" | "done" | "error";
 const SearchResults = ({ searchQuery }: { searchQuery: string }) => {
   const [searchResults, setSearchResults] = useState<Doc<"todos">[]>([]);
   const [status, setStatus] = useState<SearchStatus>("idle");
+  const { openAddTask } = useAddTask();
 
   const vectorSearch = useAction(api.queries.search.searchTasks);
 
@@ -80,11 +83,19 @@ const SearchResults = ({ searchQuery }: { searchQuery: string }) => {
           </p>
         )}
         {status === "done" && openResults.length === 0 && (
-          <div className="flex flex-col items-center gap-2 px-1 py-10 text-center">
+          <div className="flex flex-col items-center gap-3 px-1 py-10 text-center">
             <Search className="h-5 w-5 text-brand-muted" aria-hidden />
             <p className="text-sm text-brand-muted">
               No open tasks match this search.
             </p>
+            <Button
+              type="button"
+              onClick={() => openAddTask({ taskName: searchQuery })}
+              className="gap-2 bg-brand-accent text-brand-ink hover:bg-brand-accentLight"
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              Create &ldquo;{searchQuery}&rdquo; as a task
+            </Button>
           </div>
         )}
         {status === "done" && openResults.length > 0 && (

@@ -16,6 +16,7 @@ import {
   SheetDescription,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useOptionalAddTask } from "@/components/add-tasks/AddTaskProvider";
 import AssistantTabs, { type TabDef } from "./AssistantTabs";
 import type { ChatMessage, ChatMode } from "./types";
 
@@ -63,6 +64,7 @@ const ID_PREFIX = "ai-panel";
 const AssistantLauncher = () => {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("assistant");
+  const addTask = useOptionalAddTask();
   const [threads, setThreads] = useState<Record<ChatMode, ChatMessage[]>>({
     assistant: [],
     ask: [],
@@ -77,22 +79,36 @@ const AssistantLauncher = () => {
     [],
   );
 
+  const setAssistantOpen = addTask?.setAssistantOpen;
+
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      setOpen(next);
+      setAssistantOpen?.(next);
+    },
+    [setAssistantOpen],
+  );
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "j") {
         event.preventDefault();
-        setOpen((value) => !value);
+        setOpen((value) => {
+          const next = !value;
+          setAssistantOpen?.(next);
+          return next;
+        });
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [setAssistantOpen]);
 
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => handleOpenChange(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-keyshortcuts="Control+J Meta+J"
@@ -105,7 +121,7 @@ const AssistantLauncher = () => {
         </kbd>
       </button>
 
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open} onOpenChange={handleOpenChange}>
         <SheetContent
           side="right"
           className="flex w-full flex-col gap-0 bg-brand-cream p-0 sm:max-w-md"
@@ -146,7 +162,7 @@ const AssistantLauncher = () => {
                   mode={id}
                   messages={threads[id]}
                   setMessages={setThread(id)}
-                  onNavigate={() => setOpen(false)}
+                  onNavigate={() => handleOpenChange(false)}
                 />
               )}
             </div>
