@@ -1,18 +1,15 @@
 import type { Metadata } from "next";
-// eslint-disable-next-line camelcase
-import { Noto_Sans_Georgian } from "next/font/google";
 
 import "@/app/globals.css";
+import { fontSans, fontVariables } from "@/lib/fonts";
 import { Toaster } from "@/components/ui/toaster";
 
-const defaultFont = Noto_Sans_Georgian({ subsets: ["latin"] });
-
 export const metadata: Metadata = {
-  title: "AIssist.ai",
+  title: "AIssist — a to-do list that thinks ahead",
   description:
-    "AIssist: Your Intelligent Todo Companion. Streamline your task management with AI-powered features including smart task suggestions, seamless adding and deleting of tasks, robust authentication, and efficient search functionality. Stay organized and boost your productivity with our intuitive todo app.",
+    "AIssist is a realtime task manager that uses Gemini to suggest the tasks you missed, prioritizes what matters, and keeps every project organized.",
   keywords:
-    "AIssist, todo app, task management, AI-powered, smart suggestions, productivity, authentication, search functionality, nextjs, typescript",
+    "AIssist, todo app, task management, AI task suggestions, productivity, Next.js, Convex",
 };
 
 export default function RootLayout({
@@ -21,8 +18,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={defaultFont.className}>
+    <html lang="en" className={fontVariables}>
+      <body className={fontSans.className}>
         {children}
         <Toaster />
       </body>
