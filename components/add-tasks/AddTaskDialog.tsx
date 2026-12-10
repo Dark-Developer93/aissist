@@ -145,24 +145,29 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
     });
   };
 
-  const handleDeleteTodo = () => {
-    const deletedId = deleteATodoMutation({ taskId: _id });
-    if (deletedId !== undefined) {
-      toast({
-        title: "Task deleted",
-        duration: 3000,
-      });
-    }
+  // The delete mutations resolve to null when the delete failed (see
+  // convex/queries/todos.ts), so check the awaited result, not the promise.
+  const handleDeleteTodo = async () => {
+    const deletedId = await deleteATodoMutation({ taskId: _id }).catch(
+      () => null,
+    );
+    toast({
+      title: deletedId === null ? "Couldn't delete the task" : "Task deleted",
+      duration: 3000,
+    });
   };
 
-  const handleSubTaskDelete = (subTaskId: Id<"subTodos">) => {
-    const deletedId = deleteASubTodoMutation({ taskId: subTaskId });
-    if (deletedId !== undefined) {
-      toast({
-        title: "Task deleted",
-        duration: 3000,
-      });
-    }
+  const handleSubTaskDelete = async (subTaskId: Id<"subTodos">) => {
+    const deletedId = await deleteASubTodoMutation({
+      taskId: subTaskId,
+    }).catch(() => null);
+    toast({
+      title:
+        deletedId === null
+          ? "Couldn't delete the sub-task"
+          : "Sub-task deleted",
+      duration: 3000,
+    });
   };
 
   return (
@@ -178,70 +183,76 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
               onBlur={() => toggleEdit("taskName")}
             />
           ) : (
-            <div
-              className="capitalize hover:text-primary hover:cursor-pointer"
+            <button
+              type="button"
+              className="w-full text-left capitalize hover:text-primary"
               onClick={() => toggleEdit("taskName")}
             >
               {editedData.taskName}
-            </div>
+            </button>
           )}
         </DialogTitle>
-        <DialogDescription className="edit-area overflow-y-auto">
-          {isEditing.description ? (
-            <Input
-              value={editedData.description || ""}
-              onChange={(e) =>
-                setEditedData({ ...editedData, description: e.target.value })
-              }
-              onBlur={() => toggleEdit("description")}
-            />
-          ) : (
-            <p
-              className="my-2 capitalize hover:text-primary hover:cursor-pointer"
-              onClick={() => toggleEdit("description")}
-            >
-              {editedData.description}
-            </p>
-          )}
-          <div className="flex items-center gap-1 mt-12 border-b-2 border-gray-100 pb-2 flex-wrap sm:justify-between lg:gap-0 ">
-            <div className="flex gap-1">
-              {/* <ChevronDown className="w-5 h-5 text-primary" /> */}
-              <p className="font-bold flex text-sm text-gray-900">Sub-tasks</p>
-            </div>
-            <div>
-              <SuggestMissingTasks
-                projectId={projectId}
-                taskName={taskName}
-                description={description}
-                parentId={_id}
-                isSubTask
+        <DialogDescription asChild>
+          <div className="edit-area overflow-y-auto">
+            {isEditing.description ? (
+              <Input
+                value={editedData.description || ""}
+                onChange={(e) =>
+                  setEditedData({ ...editedData, description: e.target.value })
+                }
+                onBlur={() => toggleEdit("description")}
               />
+            ) : (
+              <button
+                type="button"
+                className="my-2 block w-full text-left capitalize hover:text-primary"
+                onClick={() => toggleEdit("description")}
+              >
+                {editedData.description || "Add a description"}
+              </button>
+            )}
+            <div className="flex items-center gap-1 mt-12 border-b-2 border-gray-100 pb-2 flex-wrap sm:justify-between lg:gap-0 ">
+              <div className="flex gap-1">
+                {/* <ChevronDown className="w-5 h-5 text-primary" /> */}
+                <p className="font-bold flex text-sm text-gray-900">
+                  Sub-tasks
+                </p>
+              </div>
+              <div>
+                <SuggestMissingTasks
+                  projectId={projectId}
+                  taskName={taskName}
+                  description={description}
+                  parentId={_id}
+                  isSubTask
+                />
+              </div>
             </div>
-          </div>
-          <div className="pl-4 overflow-y-auto">
-            {inCompletedSubtodosByProject.map((task: Doc<"subTodos">) => (
-              <Task
-                key={task._id}
-                data={task}
-                isCompleted={task.isCompleted}
-                handleOnChange={() => handleSubTaskChange(task)}
-                isLoading={loadingTasks[task._id]}
-                onConfirm={() => handleSubTaskDelete(task._id)}
-              />
-            ))}
-            <div className="pb-4">
-              <AddTaskWrapper parentTask={data} />
+            <div className="pl-4 overflow-y-auto">
+              {inCompletedSubtodosByProject.map((task: Doc<"subTodos">) => (
+                <Task
+                  key={task._id}
+                  data={task}
+                  isCompleted={task.isCompleted}
+                  handleOnChange={() => handleSubTaskChange(task)}
+                  isLoading={loadingTasks[task._id]}
+                  onConfirm={() => handleSubTaskDelete(task._id)}
+                />
+              ))}
+              <div className="pb-4">
+                <AddTaskWrapper parentTask={data} />
+              </div>
+              {completedSubtodosByProject.map((task: Doc<"subTodos">) => (
+                <Task
+                  key={task._id}
+                  data={task}
+                  isCompleted={task.isCompleted}
+                  handleOnChange={() => handleSubTaskChange(task)}
+                  isLoading={loadingTasks[task._id]}
+                  onConfirm={() => handleSubTaskDelete(task._id)}
+                />
+              ))}
             </div>
-            {completedSubtodosByProject.map((task: Doc<"subTodos">) => (
-              <Task
-                key={task._id}
-                data={task}
-                isCompleted={task.isCompleted}
-                handleOnChange={() => handleSubTaskChange(task)}
-                isLoading={loadingTasks[task._id]}
-                onConfirm={() => handleSubTaskDelete(task._id)}
-              />
-            ))}
           </div>
         </DialogDescription>
       </DialogHeader>
@@ -262,21 +273,22 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                 <SelectValue placeholder="Select a project" />
               </SelectTrigger>
               <SelectContent>
-                {projects.map((project: Doc<"projects">) => (
-                  <SelectItem key={project._id} value={project._id}>
-                    {project.name}
+                {projects.map((option: Doc<"projects">) => (
+                  <SelectItem key={option._id} value={option._id}>
+                    {option.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           ) : (
-            <div
-              className="flex text-left items-center justify-start gap-2 pb-2 hover:text-primary hover:cursor-pointer"
+            <button
+              type="button"
+              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-primary"
               onClick={() => toggleEdit("project")}
             >
               <Hash className="w-4 h-4 text-primary capitalize" />
               <p className="text-sm">{project?.name}</p>
-            </div>
+            </button>
           )}
         </div>
         <div className="grid gap-2 p-4 border-b-2 w-full edit-area">
@@ -294,15 +306,16 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
               className="rounded-md border"
             />
           ) : (
-            <div
-              className="flex text-left items-center justify-start gap-2 pb-2 hover:text-primary hover:cursor-pointer"
+            <button
+              type="button"
+              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-primary"
               onClick={() => toggleEdit("dueDate")}
             >
               <CalendarIcon className="w-4 h-4 text-primary capitalize" />
               <p className="text-sm">
                 {format(editedData.dueDate, "MMM dd yyyy")}
               </p>
-            </div>
+            </button>
           )}
         </div>
         <div className="grid gap-2 p-4 border-b-2 w-full edit-area">
@@ -311,7 +324,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
             <Select
               value={editedData.priority?.toString()}
               onValueChange={(value) =>
-                setEditedData({ ...editedData, priority: parseInt(value) })
+                setEditedData({ ...editedData, priority: parseInt(value, 10) })
               }
             >
               <SelectTrigger>
@@ -326,13 +339,14 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
               </SelectContent>
             </Select>
           ) : (
-            <div
-              className="flex text-left items-center justify-start gap-2 pb-2 hover:text-primary hover:cursor-pointer"
+            <button
+              type="button"
+              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-primary"
               onClick={() => toggleEdit("priority")}
             >
               <Flag className="w-4 h-4 text-primary capitalize" />
               <p className="text-sm">{getPriorityLabel(data.priority)}</p>
-            </div>
+            </button>
           )}
         </div>
         <div className="grid gap-2 p-4 border-b-2 w-full edit-area">
@@ -348,21 +362,22 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {labels.map((label: Doc<"labels">) => (
-                  <SelectItem key={label._id} value={label._id}>
-                    {label.name}
+                {labels.map((option: Doc<"labels">) => (
+                  <SelectItem key={option._id} value={option._id}>
+                    {option.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           ) : (
-            <div
-              className="flex text-left items-center justify-start gap-2 pb-2 hover:text-primary hover:cursor-pointer"
+            <button
+              type="button"
+              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-primary"
               onClick={() => toggleEdit("label")}
             >
               <Tag className="w-4 h-4 text-primary capitalize" />
               <p className="text-sm">{label?.name}</p>
-            </div>
+            </button>
           )}
         </div>
         <div className="flex gap-2 p-4 w-full justify-end">

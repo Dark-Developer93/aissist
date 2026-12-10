@@ -73,7 +73,10 @@ export function ProductPreview() {
 
         <ul className="flex flex-col divide-y divide-black/5">
           {tasks.map((task) => (
-            <li key={task.name} className="flex items-start gap-2.5 px-4 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
+            <li
+              key={task.name}
+              className="flex items-start gap-2.5 px-4 py-3 sm:gap-3 sm:px-5 sm:py-3.5"
+            >
               <span
                 className={cn(
                   "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border",

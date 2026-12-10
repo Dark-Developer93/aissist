@@ -88,10 +88,8 @@ export const deleteProject = mutation({
     try {
       const userId = await handleUserId(ctx);
       if (userId) {
-        const taskId = await ctx.db.delete(projectId);
-        //query todos and map through them and delete
-
-        return taskId;
+        await ctx.db.delete(projectId);
+        return projectId;
       }
 
       return null;
@@ -116,20 +114,33 @@ export const deleteProjectAndItsTasks = action({
         },
       );
 
-      const promises = Promise.allSettled(
+      const results = await Promise.allSettled(
         allTasks.map(async (task: Doc<"todos">) =>
           ctx.runMutation(api.queries.todos.deleteATodo, {
             taskId: task._id,
           }),
         ),
       );
-      const statuses = await promises;
+
+      // deleteATodo catches its own errors and resolves to null, so a
+      // failed delete can be "fulfilled" with null as well as "rejected".
+      const failedCount = results.filter(
+        (result) => result.status === "rejected" || result.value === null,
+      ).length;
+
+      if (failedCount > 0) {
+        // Keep the project so its remaining tasks aren't orphaned.
+        throw new Error(
+          `Failed to delete ${failedCount} of ${allTasks.length} tasks; the project was not deleted`,
+        );
+      }
 
       await ctx.runMutation(api.queries.projects.deleteProject, {
         projectId,
       });
     } catch (err) {
       console.error("Error deleting tasks and projects", err);
+      throw err;
     }
   },
 });

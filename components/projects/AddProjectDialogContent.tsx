@@ -15,16 +15,28 @@ import {
 } from "../ui/dialog";
 
 const AddProjectDialogContent = () => {
-  const form = useForm({ defaultValues: { name: "" } });
+  type ProjectFormValues = { name: string };
+
+  const form = useForm<ProjectFormValues>({ defaultValues: { name: "" } });
   const { toast } = useToast();
   const router = useRouter();
 
   const createAProject = useMutation(api.queries.projects.createAProject);
 
-  const onSubmit = async ({ name }: any) => {
-    const projectId = await createAProject({ name });
+  const onSubmit = async ({ name }: ProjectFormValues) => {
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      return;
+    }
 
-    if (projectId !== undefined) {
+    const projectId = await createAProject({ name: trimmedName });
+
+    if (!projectId) {
+      toast({
+        title: "Couldn't create the project. Please try again.",
+        duration: 3000,
+      });
+    } else {
       toast({
         title: "Project created",
         duration: 3000,
@@ -61,7 +73,7 @@ const AddProjectDialogContent = () => {
                   </FormItem>
                 )}
               />
-              <Button className="">Add</Button>
+              <Button type="submit">Add</Button>
             </form>
           </Form>
         </DialogDescription>

@@ -24,37 +24,25 @@ export default function SuggestMissingTasks({
     useState(false);
   const { toast } = useToast();
 
-  const suggestMissingTasks =
-    useAction(api.queries.ai.suggestMissingItemsWithAi) || [];
-
-  const suggestMissingSubTasks =
-    useAction(api.queries.ai.suggestMissingSubItemsWithAi) || [];
-
-  const retryWithDelay = async (
-    fn: () => Promise<any>,
-    retries = 3,
-    delay = 1000,
-  ) => {
-    try {
-      return await fn();
-    } catch (error) {
-      if (retries > 0) {
-        await new Promise((resolve) => setTimeout(resolve, delay));
-        return retryWithDelay(fn, retries - 1, delay * 2);
-      }
-      throw error;
-    }
-  };
+  // No client-side retry: the Convex actions already retry Gemini with
+  // backoff and fall back to a second model. Retrying the whole action here
+  // could re-create tasks that a partially successful run already saved.
+  const suggestMissingTasks = useAction(
+    api.queries.ai.suggestMissingItemsWithAi,
+  );
+  const suggestMissingSubTasks = useAction(
+    api.queries.ai.suggestMissingSubItemsWithAi,
+  );
 
   const handleMissingTasks = async () => {
     setIsLoadingSuggestMissingTasks(true);
     try {
-      await retryWithDelay(() => suggestMissingTasks({ projectId }));
+      await suggestMissingTasks({ projectId });
       toast({
         title: "Successfully suggested missing tasks",
         duration: 3000,
       });
-    } catch (error) {
+    } catch {
       toast({
         title: "Failed to suggest missing tasks. Please try again later.",
         duration: 3000,
@@ -68,20 +56,18 @@ export default function SuggestMissingTasks({
     setIsLoadingSuggestMissingTasks(true);
     try {
       if (parentId) {
-        await retryWithDelay(() =>
-          suggestMissingSubTasks({
-            projectId,
-            taskName,
-            description,
-            parentId,
-          }),
-        );
+        await suggestMissingSubTasks({
+          projectId,
+          taskName,
+          description,
+          parentId,
+        });
         toast({
           title: "Successfully suggested missing subtasks",
           duration: 3000,
         });
       }
-    } catch (error) {
+    } catch {
       toast({
         title: "Failed to suggest missing subtasks. Please try again later.",
         duration: 3000,
@@ -94,6 +80,7 @@ export default function SuggestMissingTasks({
   return (
     <Button
       variant="outline"
+      type="button"
       disabled={isLoadingSuggestMissingTasks}
       onClick={isSubTask ? handleMissingSubTasks : handleMissingTasks}
     >

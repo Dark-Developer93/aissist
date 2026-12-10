@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { getStartOfDay, getEndOfDay } from "@/utils/date";
 import { mutation, query, action } from "../_generated/server";
 import { api } from "../_generated/api";
+import { Doc } from "../_generated/dataModel";
 import { handleUserId } from "../auth";
 import { getEmbeddingsWithAI } from "./ai";
 
@@ -295,15 +296,18 @@ export const groupTodosByDate = query({
         .filter((q) => q.gt(q.field("dueDate"), new Date().getTime()))
         .collect();
 
-      const groupedTodos = todos.reduce<any>((acc, todo) => {
-        const dueDate = new Date(todo.dueDate).toDateString();
-        acc[dueDate] = (acc[dueDate] || []).concat(todo);
-        return acc;
-      }, {});
+      const groupedTodos = todos.reduce<Record<string, Doc<"todos">[]>>(
+        (acc, todo) => {
+          const dueDate = new Date(todo.dueDate).toDateString();
+          acc[dueDate] = (acc[dueDate] || []).concat(todo);
+          return acc;
+        },
+        {},
+      );
 
       return groupedTodos;
     }
-    return [];
+    return {};
   },
 });
 
@@ -333,10 +337,10 @@ export const deleteATodo = mutation({
     try {
       const userId = await handleUserId(ctx);
       if (userId) {
-        const deletedTaskId = await ctx.db.delete(taskId);
-        // query todos and map through them and delete
-
-        return deletedTaskId;
+        await ctx.db.delete(taskId);
+        // db.delete resolves to undefined (null over the wire), so return
+        // the id to let callers tell success from failure.
+        return taskId;
       }
 
       return null;

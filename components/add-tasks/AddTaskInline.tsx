@@ -56,6 +56,16 @@ const getPriorityString = (value: number) => {
   );
 };
 
+// The priority select uses priorityMap keys ("high"); the default value is
+// the numeric string ("2"). Accept both.
+const toPriorityNumber = (value: string) => {
+  if (value in priorityMap) {
+    return priorityMap[value as keyof typeof priorityMap];
+  }
+  const parsed = parseInt(value, 10);
+  return Number.isNaN(parsed) ? priorityMap.medium : parsed;
+};
+
 export default function AddTaskInline({
   setShowAddTask,
   parentTask,
@@ -110,48 +120,41 @@ export default function AddTaskInline({
     }
   }, [form, projectId, labelId]);
 
-  async function onSubmit(data: z.infer<typeof FormSchema>) {
-    const { taskName, description, priority, dueDate, projectId, labelId } =
-      data;
+  async function onSubmit(values: z.infer<typeof FormSchema>) {
+    const { taskName, description, dueDate } = values;
+    const selectedPriority = values.priority;
+    const selectedProjectId = values.projectId;
+    const selectedLabelId = values.labelId;
 
-    if (projectId) {
+    if (!selectedProjectId || !selectedLabelId) {
+      return;
+    }
+
+    const task = {
+      taskName,
+      description,
+      priority: toPriorityNumber(selectedPriority),
+      dueDate: new Date(formatDate(dueDate)).valueOf(),
+      projectId: selectedProjectId as Id<"projects">,
+      labelId: selectedLabelId as Id<"labels">,
+    };
+
+    try {
       if (parentId) {
-        // subtodo
-        const mutationId = createASubTodoEmbeddings({
-          parentId,
-          taskName,
-          description,
-          priority: parseInt(priority, 10),
-          dueDate: new Date(formatDate(dueDate)).valueOf(),
-          projectId: projectId as Id<"projects">,
-          labelId: labelId as Id<"labels">,
-        });
-
-        if (mutationId !== undefined) {
-          toast({
-            title: "Task added",
-            duration: 3000,
-          });
-          form.reset({ ...defaultValues });
-        }
+        await createASubTodoEmbeddings({ ...task, parentId });
       } else {
-        const mutationId = createTodoEmbeddings({
-          taskName,
-          description,
-          priority: parseInt(priority, 10),
-          dueDate: new Date(formatDate(dueDate)).valueOf(),
-          projectId: projectId as Id<"projects">,
-          labelId: labelId as Id<"labels">,
-        });
-
-        if (mutationId !== undefined) {
-          toast({
-            title: "Task added",
-            duration: 3000,
-          });
-          form.reset({ ...defaultValues });
-        }
+        await createTodoEmbeddings(task);
       }
+      toast({
+        title: parentId ? "Sub-task added" : "Task added",
+        duration: 3000,
+      });
+      form.reset({ ...defaultValues });
+    } catch {
+      toast({
+        title: "Couldn't add the task. Please try again.",
+        duration: 3000,
+      });
     }
   }
   return (
@@ -243,7 +246,7 @@ export default function AddTaskInline({
                 <FormItem>
                   <Select
                     onValueChange={field.onChange}
-                    defaultValue={getPriorityString(parseInt(priority))}
+                    defaultValue={getPriorityString(parseInt(priority, 10))}
                   >
                     <FormControl>
                       <SelectTrigger className="gap-2">
@@ -277,8 +280,8 @@ export default function AddTaskInline({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {labels.map((label: Doc<"labels">, idx: number) => (
-                        <SelectItem key={idx} value={label._id}>
+                      {labels.map((label: Doc<"labels">) => (
+                        <SelectItem key={label._id} value={label._id}>
                           {label?.name}
                         </SelectItem>
                       ))}
@@ -305,13 +308,11 @@ export default function AddTaskInline({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {projects.map(
-                          (project: Doc<"projects">, idx: number) => (
-                            <SelectItem key={idx} value={project._id}>
-                              {project?.name}
-                            </SelectItem>
-                          ),
-                        )}
+                        {projects.map((project: Doc<"projects">) => (
+                          <SelectItem key={project._id} value={project._id}>
+                            {project?.name}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
 
