@@ -11,10 +11,12 @@ import { useMutation, useQuery } from "convex/react";
 import { useTheme } from "next-themes";
 
 import { api } from "@/convex/_generated/api";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { DEFAULT_PREFERENCES, type UserPreferences } from "@/lib/preferences";
 import {
-  DEFAULT_PREFERENCES,
-  type UserPreferences,
-} from "@/convex/lib/preferences";
+  useNeonPreferences,
+  useUpdatePreferencesMutation,
+} from "@/lib/query/hooks";
 
 type PreferencesContextValue = {
   preferences: UserPreferences;
@@ -30,32 +32,28 @@ export function usePreferences() {
   return useContext(PreferencesContext);
 }
 
-/**
- * Loads Convex preferences for the signed-in user, syncs theme to next-themes,
- * and seeds the browser time zone when none is saved yet.
- */
-export function PreferencesProvider({ children }: { children: ReactNode }) {
-  const prefs = useQuery(api.preferences.get);
-  const update = useMutation(api.preferences.update);
+function PreferencesProviderNeon({ children }: { children: ReactNode }) {
+  const neonPrefs = useNeonPreferences(true);
+  const updateNeon = useUpdatePreferencesMutation();
   const { theme, setTheme } = useTheme();
-
-  const preferences = prefs ?? DEFAULT_PREFERENCES;
-  const loading = prefs === undefined;
+  const resolved = neonPrefs.data;
+  const preferences = resolved ?? DEFAULT_PREFERENCES;
+  const loading = neonPrefs.isLoading;
 
   useEffect(() => {
-    if (!prefs) return;
-    if (prefs.theme && prefs.theme !== theme) {
-      setTheme(prefs.theme);
+    if (!resolved) return;
+    if (resolved.theme && resolved.theme !== theme) {
+      setTheme(resolved.theme);
     }
-  }, [prefs, setTheme, theme]);
+  }, [resolved, setTheme, theme]);
 
   useEffect(() => {
-    if (!prefs) return;
-    if (prefs.timeZone) return;
+    if (!resolved) return;
+    if (resolved.timeZone) return;
     const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (!browserTz) return;
-    update({ timeZone: browserTz }).catch(() => undefined);
-  }, [prefs, update]);
+    updateNeon.mutate({ timeZone: browserTz });
+  }, [resolved, updateNeon]);
 
   const value = useMemo(
     () => ({ preferences, loading }),
@@ -67,4 +65,54 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       {children}
     </PreferencesContext.Provider>
   );
+}
+
+function PreferencesProviderConvex({ children }: { children: ReactNode }) {
+  const prefs = useQuery(api.preferences.get);
+  const update = useMutation(api.preferences.update);
+  const { theme, setTheme } = useTheme();
+  const resolved = prefs;
+  const preferences = resolved ?? DEFAULT_PREFERENCES;
+  const loading = prefs === undefined;
+
+  useEffect(() => {
+    if (!resolved) return;
+    if (resolved.theme && resolved.theme !== theme) {
+      setTheme(resolved.theme);
+    }
+  }, [resolved, setTheme, theme]);
+
+  useEffect(() => {
+    if (!resolved) return;
+    if (resolved.timeZone) return;
+    const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!browserTz) return;
+    update({ timeZone: browserTz }).catch(() => undefined);
+  }, [resolved, update]);
+
+  const value = useMemo(
+    () => ({ preferences, loading }),
+    [preferences, loading],
+  );
+
+  return (
+    <PreferencesContext.Provider value={value}>
+      {children}
+    </PreferencesContext.Provider>
+  );
+}
+
+/**
+ * Loads preferences (Convex by default, Neon when
+ * `NEXT_PUBLIC_DATA_BACKEND=neon`), syncs theme to next-themes, and seeds
+ * the browser time zone when none is saved yet.
+ *
+ * Convex and Neon trees are separate components so Convex hooks are never
+ * called without a ConvexProvider (neon mode skips that provider).
+ */
+export function PreferencesProvider({ children }: { children: ReactNode }) {
+  if (isNeonDataBackend()) {
+    return <PreferencesProviderNeon>{children}</PreferencesProviderNeon>;
+  }
+  return <PreferencesProviderConvex>{children}</PreferencesProviderConvex>;
 }

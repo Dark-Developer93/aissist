@@ -5,23 +5,38 @@ import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { PageHeader } from "@/components/ui/page-header";
 import AddTaskEmptyCta from "@/components/add-tasks/AddTaskEmptyCta";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import type { TodoDto } from "@/lib/data/types";
+import {
+  useNeonCompletedTodos,
+  useNeonIncompleteTodos,
+  useNeonTodos,
+  useNeonTotalTodos,
+} from "@/lib/query/hooks";
+import type { Doc } from "@/convex/_generated/dataModel";
 import AddTaskWrapper from "../add-tasks/AddTaskWrapper";
 import CompletedTodos from "./CompletedTodos";
 import Todos from "./Todos";
 import Loading from "../loading/Loading";
 
-const TodoList = () => {
-  const todos = useQuery(api.queries.todos.get);
-  const completedTodos = useQuery(api.queries.todos.completedTodos);
-  const inCompleteTodos = useQuery(api.queries.todos.inCompleteTodos);
-  const totalTodos = useQuery(api.queries.todos.totalTodos);
+type TodoItem = Doc<"todos"> | TodoDto;
 
-  // In COnvex if the query is loading returns `undefined`. https://github.com/get-convex/convex-js/blob/7003484b984c9ef35427637926ebd0ba1097a346/src/react/client.ts#L571
+function TodoListView({
+  all,
+  completed,
+  incomplete,
+  total,
+}: {
+  all: TodoItem[] | undefined;
+  completed: TodoItem[] | undefined;
+  incomplete: TodoItem[] | undefined;
+  total: number | undefined;
+}) {
   if (
-    todos === undefined ||
-    completedTodos === undefined ||
-    inCompleteTodos === undefined ||
-    totalTodos === undefined
+    all === undefined ||
+    completed === undefined ||
+    incomplete === undefined ||
+    total === undefined
   ) {
     return <Loading />;
   }
@@ -32,16 +47,16 @@ const TodoList = () => {
         eyebrow="Tasks"
         title="Inbox"
         description={
-          inCompleteTodos.length === 0
+          incomplete.length === 0
             ? "Nothing waiting — capture the next thing on your mind."
-            : `${inCompleteTodos.length} open · ${totalTodos} done`
+            : `${incomplete.length} open · ${total} done`
         }
       />
       <div className="surface-paper px-3 py-1 sm:px-4">
         <div className="border-b border-brand-ink/5 py-2">
           <AddTaskWrapper />
         </div>
-        {inCompleteTodos.length === 0 ? (
+        {incomplete.length === 0 ? (
           <div className="flex flex-col items-center px-1 py-8 text-center">
             <p className="text-sm text-brand-muted">
               Your inbox is clear. Add a task to get started.
@@ -50,19 +65,53 @@ const TodoList = () => {
           </div>
         ) : (
           <div className="flex flex-col">
-            <Todos items={inCompleteTodos} />
+            <Todos items={incomplete} />
           </div>
         )}
-        {completedTodos.length > 0 ? (
+        {completed.length > 0 ? (
           <div className="flex flex-col border-t border-brand-ink/5">
-            <Todos items={completedTodos} />
+            <Todos items={completed} />
           </div>
         ) : null}
         <div className="pb-3 pt-1">
-          <CompletedTodos totalTodos={totalTodos} />
+          <CompletedTodos totalTodos={total} />
         </div>
       </div>
     </div>
   );
-};
-export default TodoList;
+}
+
+function TodoListConvex() {
+  const todos = useQuery(api.queries.todos.get);
+  const completedTodos = useQuery(api.queries.todos.completedTodos);
+  const inCompleteTodos = useQuery(api.queries.todos.inCompleteTodos);
+  const totalTodos = useQuery(api.queries.todos.totalTodos);
+  return (
+    <TodoListView
+      all={todos}
+      completed={completedTodos}
+      incomplete={inCompleteTodos}
+      total={totalTodos}
+    />
+  );
+}
+
+function TodoListNeon() {
+  const neonTodos = useNeonTodos();
+  const neonCompleted = useNeonCompletedTodos();
+  const neonIncomplete = useNeonIncompleteTodos();
+  const neonTotal = useNeonTotalTodos();
+  return (
+    <TodoListView
+      all={neonTodos.data}
+      completed={neonCompleted.data}
+      incomplete={neonIncomplete.data}
+      total={neonTotal.data}
+    />
+  );
+}
+
+export default function TodoList() {
+  if (isNeonDataBackend()) return <TodoListNeon />;
+  return <TodoListConvex />;
+}

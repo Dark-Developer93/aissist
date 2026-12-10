@@ -1,1 +1,15 @@
-{ "git": { "deploymentEnabled": false } }
+{
+  "git": {
+    "deploymentEnabled": false
+  },
+  "crons": [
+    {
+      "path": "/api/cron/embeddings",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/ai-usage",
+      "schedule": "15 3 1 * *"
+    }
+  ]
+}

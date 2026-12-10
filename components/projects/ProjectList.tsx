@@ -5,15 +5,18 @@ import { FolderKanban, Hash } from "lucide-react";
 import { useQuery } from "convex/react";
 
 import { api } from "@/convex/_generated/api";
-import { Doc } from "@/convex/_generated/dataModel";
 import Loading from "@/components/loading/Loading";
 import { PageHeader } from "@/components/ui/page-header";
 import AddProjectDialog from "@/components/projects/AddProjectDialog";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import type { ProjectDto } from "@/lib/data/types";
+import { useNeonProjects } from "@/lib/query/hooks";
+import type { Doc } from "@/convex/_generated/dataModel";
 
-export default function ProjectList() {
-  const projects = useQuery(api.queries.projects.getProjects);
+type ProjectItem = Doc<"projects"> | ProjectDto;
 
-  if (projects === undefined) {
+function ProjectListView({ list }: { list: ProjectItem[] | undefined }) {
+  if (list === undefined) {
     return (
       <Loading
         title="Loading projects"
@@ -30,7 +33,7 @@ export default function ProjectList() {
         description="Group tasks by project so Gemini can suggest what's missing."
         actions={<AddProjectDialog />}
       />
-      {projects.length === 0 ? (
+      {list.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-brand-ink/15 px-4 py-14 text-center">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-ink/5 text-brand-accentDark">
             <FolderKanban className="h-5 w-5" aria-hidden />
@@ -45,7 +48,7 @@ export default function ProjectList() {
         </div>
       ) : (
         <ul className="surface-paper divide-y divide-brand-ink/5">
-          {projects.map((project: Doc<"projects">) => (
+          {list.map((project) => (
             <li key={project._id}>
               <Link
                 href={`/loggedin/projects/${project._id}`}
@@ -64,4 +67,19 @@ export default function ProjectList() {
       )}
     </div>
   );
+}
+
+function ProjectListConvex() {
+  const projects = useQuery(api.queries.projects.getProjects);
+  return <ProjectListView list={projects} />;
+}
+
+function ProjectListNeon() {
+  const neonProjects = useNeonProjects();
+  return <ProjectListView list={neonProjects.data} />;
+}
+
+export default function ProjectList() {
+  if (isNeonDataBackend()) return <ProjectListNeon />;
+  return <ProjectListConvex />;
 }

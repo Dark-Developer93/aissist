@@ -7,10 +7,10 @@ import {
   type ChatEvent,
   type ChatRequest,
 } from "@/convex/lib/assistant/protocol";
+import { isNeonDataBackend } from "@/lib/data/backend";
 
-// Browser side of the AI endpoints (Convex HTTP actions on the .site
-// domain). Requests are authenticated with the same Convex token the rest
-// of the app already uses.
+// Browser side of the AI endpoints. Convex mode uses HTTP actions on the
+// .site domain with a JWT; Neon mode uses cookie-auth Next.js routes.
 
 export function convexSiteUrl(): string {
   const url = process.env.NEXT_PUBLIC_CONVEX_URL ?? "";
@@ -93,17 +93,22 @@ export async function streamChat(options: {
   signal?: AbortSignal;
   onEvent: (event: ChatEvent) => void;
 }): Promise<void> {
+  const neon = isNeonDataBackend();
   let response: Response;
   try {
-    response = await fetch(`${convexSiteUrl()}/ai/chat`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${options.token}`,
-        "Content-Type": "application/json",
+    response = await fetch(
+      neon ? "/api/ai/chat" : `${convexSiteUrl()}/ai/chat`,
+      {
+        method: "POST",
+        credentials: neon ? "include" : "same-origin",
+        headers: {
+          ...(neon ? {} : { Authorization: `Bearer ${options.token}` }),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(options.body),
+        signal: options.signal,
       },
-      body: JSON.stringify(options.body),
-      signal: options.signal,
-    });
+    );
   } catch (error) {
     throw networkError(error);
   }
@@ -134,18 +139,23 @@ export async function uploadCapture(options: {
   file: Blob;
   signal?: AbortSignal;
 }): Promise<CaptureResponse> {
+  const neon = isNeonDataBackend();
   let response: Response;
   try {
-    response = await fetch(`${convexSiteUrl()}/ai/capture`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${options.token}`,
-        "Content-Type": options.file.type,
-        "X-Timezone-Offset": String(new Date().getTimezoneOffset()),
+    response = await fetch(
+      neon ? "/api/ai/capture" : `${convexSiteUrl()}/ai/capture`,
+      {
+        method: "POST",
+        credentials: neon ? "include" : "same-origin",
+        headers: {
+          ...(neon ? {} : { Authorization: `Bearer ${options.token}` }),
+          "Content-Type": options.file.type,
+          "X-Timezone-Offset": String(new Date().getTimezoneOffset()),
+        },
+        body: options.file,
+        signal: options.signal,
       },
-      body: options.file,
-      signal: options.signal,
-    });
+    );
   } catch (error) {
     throw networkError(error);
   }

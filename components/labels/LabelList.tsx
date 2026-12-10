@@ -10,20 +10,17 @@ import Loading from "@/components/loading/Loading";
 import { PageHeader } from "@/components/ui/page-header";
 import AddLabelDialog from "@/components/labels/AddLabelDialog";
 import { quickFilters } from "@/components/labels/quickFilters";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import type { LabelDto } from "@/lib/data/types";
+import { useNeonLabels, useNeonOpenCountsByLabel } from "@/lib/query/hooks";
 
-export default function LabelList() {
-  const labels = useQuery(api.queries.labels.getLabels);
-  const openCounts = useQuery(api.queries.todos.getOpenTodoCountsByLabel);
-
-  if (labels === undefined || openCounts === undefined) {
-    return (
-      <Loading
-        title="Loading filters & labels"
-        description="Fetching your labels and quick filters…"
-      />
-    );
-  }
-
+function LabelListBody({
+  labels,
+  openCounts,
+}: {
+  labels: Array<Doc<"labels"> | LabelDto>;
+  openCounts: Record<string, number>;
+}) {
   return (
     <div className="space-y-8">
       <PageHeader
@@ -82,7 +79,7 @@ export default function LabelList() {
           </div>
         ) : (
           <ul className="surface-paper divide-y divide-brand-ink/5">
-            {labels.map((label: Doc<"labels">) => {
+            {labels.map((label) => {
               const count = openCounts[label._id] ?? 0;
               return (
                 <li key={label._id}>
@@ -108,4 +105,41 @@ export default function LabelList() {
       </section>
     </div>
   );
+}
+
+function LabelListNeon() {
+  const labels = useNeonLabels(true);
+  const openCounts = useNeonOpenCountsByLabel(true);
+
+  if (labels.data === undefined || openCounts.data === undefined) {
+    return (
+      <Loading
+        title="Loading filters & labels"
+        description="Fetching your labels and quick filters…"
+      />
+    );
+  }
+
+  return <LabelListBody labels={labels.data} openCounts={openCounts.data} />;
+}
+
+function LabelListConvex() {
+  const labels = useQuery(api.queries.labels.getLabels);
+  const openCounts = useQuery(api.queries.todos.getOpenTodoCountsByLabel);
+
+  if (labels === undefined || openCounts === undefined) {
+    return (
+      <Loading
+        title="Loading filters & labels"
+        description="Fetching your labels and quick filters…"
+      />
+    );
+  }
+
+  return <LabelListBody labels={labels} openCounts={openCounts} />;
+}
+
+export default function LabelList() {
+  if (isNeonDataBackend()) return <LabelListNeon />;
+  return <LabelListConvex />;
 }

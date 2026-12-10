@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { api } from "@/convex/_generated/api";
 import { useToast } from "@/hooks/use-toast";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { useCreateProjectMutation } from "@/lib/query/hooks";
 import {
   DialogContent,
   DialogDescription,
@@ -14,14 +16,16 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 
-const AddProjectDialogContent = () => {
-  type ProjectFormValues = { name: string };
+type ProjectFormValues = { name: string };
 
+function AddProjectForm({
+  onCreate,
+}: {
+  onCreate: (name: string) => Promise<string | null | undefined>;
+}) {
   const form = useForm<ProjectFormValues>({ defaultValues: { name: "" } });
   const { toast } = useToast();
   const router = useRouter();
-
-  const createAProject = useMutation(api.queries.projects.createAProject);
 
   const onSubmit = async ({ name }: ProjectFormValues) => {
     const trimmedName = name.trim();
@@ -29,7 +33,7 @@ const AddProjectDialogContent = () => {
       return;
     }
 
-    const projectId = await createAProject({ name: trimmedName });
+    const projectId = await onCreate(trimmedName);
 
     if (!projectId) {
       toast({
@@ -45,6 +49,7 @@ const AddProjectDialogContent = () => {
       router.push(`/loggedin/projects/${projectId}`);
     }
   };
+
   return (
     <DialogContent className="max-w-xl lg:h-56 flex flex-col md:flex-row lg:justify-between text-right">
       <DialogHeader className="w-full">
@@ -80,6 +85,23 @@ const AddProjectDialogContent = () => {
       </DialogHeader>
     </DialogContent>
   );
-};
+}
 
-export default AddProjectDialogContent;
+function AddProjectDialogContentConvex() {
+  const createAProject = useMutation(api.queries.projects.createAProject);
+  return <AddProjectForm onCreate={async (name) => createAProject({ name })} />;
+}
+
+function AddProjectDialogContentNeon() {
+  const createNeon = useCreateProjectMutation();
+  return (
+    <AddProjectForm
+      onCreate={async (name) => (await createNeon.mutateAsync(name)).id}
+    />
+  );
+}
+
+export default function AddProjectDialogContent() {
+  if (isNeonDataBackend()) return <AddProjectDialogContentNeon />;
+  return <AddProjectDialogContentConvex />;
+}

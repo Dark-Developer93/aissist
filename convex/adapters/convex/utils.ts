@@ -16,12 +16,17 @@ export function callMutation<Mutation extends FunctionReference<"mutation">>(
   return fetchMutation(mutation, addSecret(args) as any);
 }
 
-if (process.env.CONVEX_AUTH_ADAPTER_SECRET === undefined) {
-  throw new Error("Missing CONVEX_AUTH_ADAPTER_SECRET environment variable");
-}
-
+/**
+ * Require the adapter secret only when a Convex Auth.js call runs.
+ * Neon builds import this module via `/api/convex-auth` page collection
+ * without setting CONVEX_AUTH_ADAPTER_SECRET.
+ */
 function addSecret(args: Record<string, any>) {
-  return { ...args, secret: process.env.CONVEX_AUTH_ADAPTER_SECRET! };
+  const secret = process.env.CONVEX_AUTH_ADAPTER_SECRET;
+  if (secret === undefined) {
+    throw new Error("Missing CONVEX_AUTH_ADAPTER_SECRET environment variable");
+  }
+  return { ...args, secret };
 }
 
 export function maybeUserFromDB(user: Doc<"users"> | null) {

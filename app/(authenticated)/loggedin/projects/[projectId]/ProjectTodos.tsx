@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
+
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import Todos from "@/components/todos/Todos";
@@ -12,37 +13,34 @@ import SuggestMissingTasks from "@/components/add-tasks/SuggestMissingTasks";
 import DeleteProject from "@/components/projects/DeleteProject";
 import { PageHeader } from "@/components/ui/page-header";
 import { buildNestedPageCrumbs } from "@/lib/navigation/taskOrigin";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import type { ProjectDto, TodoDto } from "@/lib/data/types";
+import { useNeonProject, useNeonTodosByProject } from "@/lib/query/hooks";
+import type { Doc } from "@/convex/_generated/dataModel";
 
-export default function ProjectTodos({
+type ProjectItem = Doc<"projects"> | ProjectDto;
+type TodoItem = Doc<"todos"> | TodoDto;
+
+function ProjectTodosView({
   projectId,
+  project,
+  incomplete,
+  completed,
 }: {
-  projectId: Id<"projects">;
+  projectId: string;
+  project: ProjectItem | null | undefined;
+  incomplete: TodoItem[] | undefined;
+  completed: TodoItem[] | undefined;
 }) {
-  const inCompleteTodosByProject = useQuery(
-    api.queries.todos.getInCompleteTodosByProjectId,
-    {
-      projectId,
-    },
-  );
-
-  const completedTodosByProject = useQuery(
-    api.queries.todos.getCompletedTodosByProjectId,
-    {
-      projectId,
-    },
-  );
-
-  const project = useQuery(api.queries.projects.getProjectByProjectId, {
-    projectId,
-  });
-
   if (
     project === undefined ||
-    inCompleteTodosByProject === undefined ||
-    completedTodosByProject === undefined
+    incomplete === undefined ||
+    completed === undefined
   ) {
     return <Loading />;
   }
+
+  const convexId = projectId as Id<"projects">;
 
   return (
     <div className="space-y-4">
@@ -62,27 +60,76 @@ export default function ProjectTodos({
       />
       <div className="surface-paper px-3 sm:px-4">
         <div className="border-b border-brand-ink/5 py-2">
-          <AddTaskWrapper projectId={projectId} />
+          <AddTaskWrapper projectId={convexId} />
         </div>
-        {inCompleteTodosByProject.length === 0 ? (
+        {incomplete.length === 0 ? (
           <div className="flex flex-col items-center px-1 py-8 text-center">
             <p className="text-sm text-brand-muted">
               No open tasks in this project.
             </p>
-            <AddTaskEmptyCta options={{ projectId }} />
+            <AddTaskEmptyCta options={{ projectId: convexId }} />
           </div>
         ) : (
-          <Todos items={inCompleteTodosByProject} />
+          <Todos items={incomplete} />
         )}
-        {completedTodosByProject.length > 0 ? (
+        {completed.length > 0 ? (
           <div className="border-t border-brand-ink/5">
-            <Todos items={completedTodosByProject} />
+            <Todos items={completed} />
           </div>
         ) : null}
         <div className="pb-3 pt-1">
-          <CompletedTodos totalTodos={completedTodosByProject.length} />
+          <CompletedTodos totalTodos={completed.length} />
         </div>
       </div>
     </div>
   );
+}
+
+function ProjectTodosConvex({ projectId }: { projectId: Id<"projects"> }) {
+  const inCompleteTodosByProject = useQuery(
+    api.queries.todos.getInCompleteTodosByProjectId,
+    { projectId },
+  );
+  const completedTodosByProject = useQuery(
+    api.queries.todos.getCompletedTodosByProjectId,
+    { projectId },
+  );
+  const project = useQuery(api.queries.projects.getProjectByProjectId, {
+    projectId,
+  });
+
+  return (
+    <ProjectTodosView
+      projectId={projectId}
+      project={project}
+      incomplete={inCompleteTodosByProject}
+      completed={completedTodosByProject}
+    />
+  );
+}
+
+function ProjectTodosNeon({ projectId }: { projectId: string }) {
+  const neonProject = useNeonProject(projectId);
+  const neonIncomplete = useNeonTodosByProject(projectId, "incomplete");
+  const neonCompleted = useNeonTodosByProject(projectId, "completed");
+
+  return (
+    <ProjectTodosView
+      projectId={projectId}
+      project={neonProject.data}
+      incomplete={neonIncomplete.data}
+      completed={neonCompleted.data}
+    />
+  );
+}
+
+export default function ProjectTodos({
+  projectId,
+}: {
+  projectId: Id<"projects"> | string;
+}) {
+  if (isNeonDataBackend()) {
+    return <ProjectTodosNeon projectId={String(projectId)} />;
+  }
+  return <ProjectTodosConvex projectId={projectId as Id<"projects">} />;
 }

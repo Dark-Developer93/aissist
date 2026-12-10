@@ -13,15 +13,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { useCreateLabelMutation } from "@/lib/query/hooks";
 
-const AddLabelDialogContent = () => {
-  type LabelFormValues = { name: string };
+type LabelFormValues = { name: string };
 
+function AddLabelForm({
+  onCreate,
+}: {
+  onCreate: (name: string) => Promise<string | null>;
+}) {
   const form = useForm<LabelFormValues>({ defaultValues: { name: "" } });
   const { toast } = useToast();
   const router = useRouter();
-
-  const createALabel = useMutation(api.queries.labels.createALabel);
 
   const onSubmit = async ({ name }: LabelFormValues) => {
     const trimmedName = name.trim();
@@ -29,7 +33,7 @@ const AddLabelDialogContent = () => {
       return;
     }
 
-    const labelId = await createALabel({ name: trimmedName });
+    const labelId = await onCreate(trimmedName);
 
     if (!labelId) {
       toast({
@@ -81,6 +85,35 @@ const AddLabelDialogContent = () => {
       </DialogHeader>
     </DialogContent>
   );
+}
+
+function AddLabelDialogContentNeon() {
+  const create = useCreateLabelMutation();
+  return (
+    <AddLabelForm
+      onCreate={async (name) => {
+        const result = await create.mutateAsync(name);
+        return result.id;
+      }}
+    />
+  );
+}
+
+function AddLabelDialogContentConvex() {
+  const createALabel = useMutation(api.queries.labels.createALabel);
+  return (
+    <AddLabelForm
+      onCreate={async (name) => {
+        const id = await createALabel({ name });
+        return id ? String(id) : null;
+      }}
+    />
+  );
+}
+
+const AddLabelDialogContent = () => {
+  if (isNeonDataBackend()) return <AddLabelDialogContentNeon />;
+  return <AddLabelDialogContentConvex />;
 };
 
 export default AddLabelDialogContent;

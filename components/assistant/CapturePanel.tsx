@@ -22,7 +22,7 @@ import {
   checkCaptureUpload,
   type CaptureResponse,
 } from "@/convex/lib/assistant/protocol";
-import { useAiToken } from "@/hooks/useAiToken";
+import { useConvexAiToken, useNeonAiPassThrough } from "@/hooks/useAiToken";
 import {
   AiRequestError,
   describeAiError,
@@ -34,6 +34,9 @@ import {
   toSpeechWav,
 } from "@/lib/ai/media";
 import { Button } from "@/components/ui/button";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { neonApi } from "@/lib/query/api-client";
+import { useNeonProjects } from "@/lib/query/hooks";
 import CaptureReview, { type DraftTask } from "./CaptureReview";
 
 type Phase =
@@ -59,7 +62,23 @@ export function toDrafts(response: CaptureResponse): DraftTask[] {
   }));
 }
 
-const CapturePanel = () => {
+function CapturePanelView({
+  withToken,
+  projects,
+  createTasks,
+}: {
+  withToken: <T>(run: (token: string) => Promise<T>) => Promise<T>;
+  projects: { id: string; name: string }[];
+  createTasks: (
+    tasks: Array<{
+      title: string;
+      description?: string;
+      dueDate: number;
+      priority: number;
+      projectId?: string;
+    }>,
+  ) => Promise<{ ok: true; created: number } | { ok: false; error: string }>;
+}) {
   const [phase, setPhase] = useState<Phase>({ name: "idle" });
   const [drafts, setDrafts] = useState<DraftTask[]>([]);
   const [error, setError] = useState<ReturnType<typeof describeAiError> | null>(
@@ -69,9 +88,6 @@ const CapturePanel = () => {
   const timerRef = useRef<number | null>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
-  const withToken = useAiToken();
-  const projects = useQuery(api.queries.projects.getProjects) ?? [];
-  const createTasks = useMutation(api.assistant.mutations.createCapturedTasks);
 
   const stopTimer = () => {
     if (timerRef.current !== null) window.clearInterval(timerRef.current);
@@ -175,7 +191,6 @@ const CapturePanel = () => {
 
   const onPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    // Reset so picking the same file again still fires onChange.
     // eslint-disable-next-line no-param-reassign
     event.target.value = "";
     if (!file) return;
@@ -208,7 +223,7 @@ const CapturePanel = () => {
     }));
     setPhase({ name: "saving", summary: phase.summary });
     try {
-      const result = await createTasks({ tasks });
+      const result = await createTasks(tasks);
       if (result.ok) {
         setDrafts([]);
         setPhase({ name: "done", created: result.created });
@@ -344,10 +359,7 @@ const CapturePanel = () => {
           <CaptureReview
             summary={phase.summary}
             tasks={drafts}
-            projects={projects.map((project) => ({
-              id: project._id,
-              name: project.name,
-            }))}
+            projects={projects}
             saving={phase.name === "saving"}
             onChange={(key, update) =>
               setDrafts((current) =>
@@ -369,6 +381,40 @@ const CapturePanel = () => {
       </div>
     </div>
   );
-};
+}
 
-export default CapturePanel;
+function CapturePanelConvex() {
+  const withToken = useConvexAiToken();
+  const projects = useQuery(api.queries.projects.getProjects) ?? [];
+  const createTasks = useMutation(api.assistant.mutations.createCapturedTasks);
+  return (
+    <CapturePanelView
+      withToken={withToken}
+      projects={projects.map((project) => ({
+        id: project._id,
+        name: project.name,
+      }))}
+      createTasks={(tasks) => createTasks({ tasks })}
+    />
+  );
+}
+
+function CapturePanelNeon() {
+  const withToken = useNeonAiPassThrough();
+  const projects = useNeonProjects();
+  return (
+    <CapturePanelView
+      withToken={withToken}
+      projects={(projects.data ?? []).map((project) => ({
+        id: project._id,
+        name: project.name,
+      }))}
+      createTasks={(tasks) => neonApi.ai.createCapturedTasks(tasks)}
+    />
+  );
+}
+
+export default function CapturePanel() {
+  if (isNeonDataBackend()) return <CapturePanelNeon />;
+  return <CapturePanelConvex />;
+}

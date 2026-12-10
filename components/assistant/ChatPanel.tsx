@@ -10,8 +10,10 @@ import {
   type ChatEvent,
   type ChatTurn,
 } from "@/convex/lib/assistant/protocol";
-import { useAiToken } from "@/hooks/useAiToken";
+import { useConvexAiToken, useNeonAiPassThrough } from "@/hooks/useAiToken";
 import { describeAiError, streamChat } from "@/lib/ai/client";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { neonApi } from "@/lib/query/api-client";
 import ChatThread from "./ChatThread";
 import type { ChatMessage, ChatMode, ProposalItem } from "./types";
 
@@ -48,17 +50,22 @@ export interface ChatPanelProps {
   onNavigate?: () => void;
 }
 
-const ChatPanel = ({
+function ChatPanelView({
   mode,
   messages,
   setMessages,
   onNavigate,
-}: ChatPanelProps) => {
+  withToken,
+  applyProposal,
+}: ChatPanelProps & {
+  withToken: <T>(run: (token: string) => Promise<T>) => Promise<T>;
+  applyProposal: (
+    proposal: ProposalItem["card"]["proposal"],
+  ) => Promise<{ ok: true; message: string } | { ok: false; error: string }>;
+}) {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
-  const withToken = useAiToken();
-  const applyProposal = useMutation(api.assistant.mutations.applyProposal);
 
   const patchMessage = useCallback(
     (id: string, update: (message: ChatMessage) => ChatMessage) =>
@@ -180,7 +187,7 @@ const ChatPanel = ({
       message: undefined,
     });
     try {
-      const result = await applyProposal({ proposal: item.card.proposal });
+      const result = await applyProposal(item.card.proposal);
       patchProposal(
         messageId,
         proposalId,
@@ -201,7 +208,6 @@ const ChatPanel = ({
       messages
         .find((message) => message.id === messageId)
         ?.proposals.filter((item) => item.status === "pending") ?? [];
-    // Sequential, so each change sees the previous one.
     await pending.reduce<Promise<void>>(
       (previous, item) => previous.then(() => confirm(messageId, item.card.id)),
       Promise.resolve(),
@@ -228,6 +234,32 @@ const ChatPanel = ({
       onNavigate={onNavigate}
     />
   );
-};
+}
 
-export default ChatPanel;
+function ChatPanelConvex(props: ChatPanelProps) {
+  const withToken = useConvexAiToken();
+  const applyProposal = useMutation(api.assistant.mutations.applyProposal);
+  return (
+    <ChatPanelView
+      {...props}
+      withToken={withToken}
+      applyProposal={(proposal) => applyProposal({ proposal })}
+    />
+  );
+}
+
+function ChatPanelNeon(props: ChatPanelProps) {
+  const withToken = useNeonAiPassThrough();
+  return (
+    <ChatPanelView
+      {...props}
+      withToken={withToken}
+      applyProposal={(proposal) => neonApi.ai.applyProposal(proposal)}
+    />
+  );
+}
+
+export default function ChatPanel(props: ChatPanelProps) {
+  if (isNeonDataBackend()) return <ChatPanelNeon {...props} />;
+  return <ChatPanelConvex {...props} />;
+}

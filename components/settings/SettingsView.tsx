@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useMutation, useQuery } from "convex/react";
 import { useTheme } from "next-themes";
@@ -21,12 +22,21 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/convex/_generated/api";
+import { authClient } from "@/lib/auth-client";
+import { isNeonDataBackend } from "@/lib/data/backend";
 import {
   DEFAULT_PREFERENCES,
   type DefaultLandingPage,
   type ThemePreference,
+  type UserDataExport,
+  type UserPreferences,
   type WeekStartDay,
-} from "@/convex/lib/preferences";
+} from "@/lib/preferences";
+import {
+  useNeonExport,
+  useNeonPreferences,
+  useUpdatePreferencesMutation,
+} from "@/lib/query/hooks";
 
 const WEEK_DAYS: { value: string; label: string }[] = [
   { value: "0", label: "Sunday" },
@@ -82,13 +92,40 @@ function SettingRow({
   );
 }
 
-export default function SettingsView() {
-  const { data: session } = useSession();
+function SettingsViewBody({
+  name,
+  email,
+  imageUrl,
+  preferences,
+  loading,
+  exportData,
+  exportReady,
+  profileDescription,
+  onPatch,
+  onSignOut,
+}: {
+  name: string;
+  email: string;
+  imageUrl?: string | null;
+  preferences: UserPreferences;
+  loading: boolean;
+  exportData: UserDataExport | null | undefined;
+  exportReady: boolean;
+  profileDescription: string;
+  onPatch: (
+    next: Partial<{
+      theme: ThemePreference;
+      weekStartDay: WeekStartDay;
+      timeZone: string;
+      defaultLandingPage: DefaultLandingPage;
+      autoSuggestOnNewTasks: boolean;
+      duplicateDetection: boolean;
+    }>,
+  ) => Promise<void>;
+  onSignOut: ReactNode;
+}) {
   const { toast } = useToast();
   const { setTheme } = useTheme();
-  const prefs = useQuery(api.preferences.get);
-  const update = useMutation(api.preferences.update);
-  const exportPayload = useQuery(api.preferences.exportData);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [browserTz, setBrowserTz] = useState("UTC");
@@ -96,9 +133,6 @@ export default function SettingsView() {
   useEffect(() => {
     setBrowserTz(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   }, []);
-
-  const preferences = prefs ?? DEFAULT_PREFERENCES;
-  const loading = prefs === undefined;
 
   const timeZones = useMemo(() => {
     const supported =
@@ -128,10 +162,8 @@ export default function SettingsView() {
   ) => {
     setSaving(true);
     try {
-      await update(next);
-      if (next.theme) {
-        setTheme(next.theme);
-      }
+      await onPatch(next);
+      if (next.theme) setTheme(next.theme);
     } catch {
       toast({
         title: "Couldn't save preferences",
@@ -143,13 +175,13 @@ export default function SettingsView() {
   };
 
   const downloadExport = () => {
-    if (!exportPayload) {
+    if (!exportData) {
       toast({ title: "Export isn't ready yet", duration: 2500 });
       return;
     }
     setExporting(true);
     try {
-      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], {
         type: "application/json",
       });
       const url = URL.createObjectURL(blob);
@@ -164,10 +196,6 @@ export default function SettingsView() {
       setExporting(false);
     }
   };
-
-  const name = session?.user?.name ?? "—";
-  const email = session?.user?.email ?? "—";
-  const imageUrl = session?.user?.image;
 
   if (loading) {
     return (
@@ -189,7 +217,7 @@ export default function SettingsView() {
         description="Profile, preferences, AI helpers, and data export."
       />
 
-      <Section title="Profile" description="From your Google account.">
+      <Section title="Profile" description={profileDescription}>
         <div className="flex items-center gap-4">
           {imageUrl ? (
             <Image
@@ -365,9 +393,9 @@ export default function SettingsView() {
           variant="outline"
           className="gap-2 border-brand-ink/15"
           onClick={downloadExport}
-          disabled={exporting || exportPayload === undefined}
+          disabled={exporting || !exportReady}
         >
-          {exporting || exportPayload === undefined ? (
+          {exporting || !exportReady ? (
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
             <Download className="h-4 w-4" />
@@ -376,7 +404,70 @@ export default function SettingsView() {
         </Button>
       </Section>
 
-      <Section title="Account">
+      <Section title="Account">{onSignOut}</Section>
+    </div>
+  );
+}
+
+function SettingsViewNeon() {
+  const router = useRouter();
+  const { data: session } = authClient.useSession();
+  const neonPrefs = useNeonPreferences(true);
+  const updateNeon = useUpdatePreferencesMutation();
+  const neonExport = useNeonExport(true);
+
+  return (
+    <SettingsViewBody
+      name={session?.user?.name ?? "—"}
+      email={session?.user?.email ?? "—"}
+      imageUrl={session?.user?.image}
+      preferences={neonPrefs.data ?? DEFAULT_PREFERENCES}
+      loading={neonPrefs.isLoading}
+      exportData={neonExport.data}
+      exportReady={Boolean(neonExport.data)}
+      profileDescription="From your email/password account."
+      onPatch={async (next) => {
+        await updateNeon.mutateAsync(next);
+      }}
+      onSignOut={
+        <Button
+          type="button"
+          variant="outline"
+          className="gap-2 border-brand-ink/15"
+          onClick={async () => {
+            await authClient.signOut();
+            router.push("/auth/signin");
+            router.refresh();
+          }}
+        >
+          <LogOut className="h-4 w-4" />
+          Sign out
+        </Button>
+      }
+    />
+  );
+}
+
+function SettingsViewConvex() {
+  const { data: session } = useSession();
+  const prefs = useQuery(api.preferences.get);
+  const update = useMutation(api.preferences.update);
+  const exportPayload = useQuery(api.preferences.exportData);
+
+  return (
+    <SettingsViewBody
+      name={session?.user?.name ?? "—"}
+      email={session?.user?.email ?? "—"}
+      imageUrl={session?.user?.image}
+      preferences={prefs ?? DEFAULT_PREFERENCES}
+      loading={prefs === undefined}
+      exportData={exportPayload}
+      exportReady={exportPayload !== undefined}
+      profileDescription="From your Google account."
+      onPatch={async (next) => {
+        await update(next);
+      }}
+      onSignOut={
         <form action={signOutAction}>
           <Button
             type="submit"
@@ -387,7 +478,12 @@ export default function SettingsView() {
             Sign out
           </Button>
         </form>
-      </Section>
-    </div>
+      }
+    />
   );
+}
+
+export default function SettingsView() {
+  if (isNeonDataBackend()) return <SettingsViewNeon />;
+  return <SettingsViewConvex />;
 }

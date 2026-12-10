@@ -11,22 +11,27 @@ import Todos from "@/components/todos/Todos";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatDate } from "@/utils";
 import Loading from "@/components/loading/Loading";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import type { TodoDto } from "@/lib/data/types";
+import {
+  useNeonOverdueTodos,
+  useNeonTodayTodos,
+  useNeonTodos,
+} from "@/lib/query/hooks";
+import type { Doc } from "@/convex/_generated/dataModel";
 
-const TodayTodos = () => {
-  const tzOffsetMinutes = new Date().getTimezoneOffset();
-  const todos = useQuery(api.queries.todos.get);
-  const todayTodos = useQuery(api.queries.todos.todayTodos, {
-    tzOffsetMinutes,
-  });
-  const overdueTodos = useQuery(api.queries.todos.overdueTodos, {
-    tzOffsetMinutes,
-  });
+type TodoItem = Doc<"todos"> | TodoDto;
 
-  if (
-    todos === undefined ||
-    todayTodos === undefined ||
-    overdueTodos === undefined
-  ) {
+function TodayTodosView({
+  all,
+  today,
+  overdue,
+}: {
+  all: TodoItem[] | undefined;
+  today: TodoItem[] | undefined;
+  overdue: TodoItem[] | undefined;
+}) {
+  if (all === undefined || today === undefined || overdue === undefined) {
     return <Loading />;
   }
   return (
@@ -37,13 +42,13 @@ const TodayTodos = () => {
         description={`${formatDate(new Date())} · ${formatDate(new Date(), "weekday")}`}
       />
       <PlanMyDay />
-      {overdueTodos.length > 0 ? (
+      {overdue.length > 0 ? (
         <section className="space-y-2">
           <h2 className="font-display text-sm font-semibold text-red-700 dark:text-red-300">
             Overdue
           </h2>
           <div className="surface-paper px-3 sm:px-4">
-            <Todos items={overdueTodos} />
+            <Todos items={overdue} />
           </div>
         </section>
       ) : null}
@@ -59,7 +64,7 @@ const TodayTodos = () => {
           <div className="border-b border-brand-ink/5 py-2">
             <AddTaskWrapper dueToday />
           </div>
-          {todayTodos.length === 0 ? (
+          {today.length === 0 ? (
             <div className="flex flex-col items-center px-1 py-8 text-center">
               <p className="text-sm text-brand-muted">
                 Nothing scheduled for today yet. Plan your day or add a task.
@@ -67,11 +72,43 @@ const TodayTodos = () => {
               <AddTaskEmptyCta options={{ dueToday: true }} />
             </div>
           ) : (
-            <Todos items={todayTodos} />
+            <Todos items={today} />
           )}
         </div>
       </section>
     </div>
   );
-};
-export default TodayTodos;
+}
+
+function TodayTodosConvex() {
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
+  const todos = useQuery(api.queries.todos.get);
+  const todayTodos = useQuery(api.queries.todos.todayTodos, {
+    tzOffsetMinutes,
+  });
+  const overdueTodos = useQuery(api.queries.todos.overdueTodos, {
+    tzOffsetMinutes,
+  });
+  return (
+    <TodayTodosView all={todos} today={todayTodos} overdue={overdueTodos} />
+  );
+}
+
+function TodayTodosNeon() {
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
+  const neonAll = useNeonTodos();
+  const neonToday = useNeonTodayTodos(tzOffsetMinutes);
+  const neonOverdue = useNeonOverdueTodos(tzOffsetMinutes);
+  return (
+    <TodayTodosView
+      all={neonAll.data}
+      today={neonToday.data}
+      overdue={neonOverdue.data}
+    />
+  );
+}
+
+export default function TodayTodos() {
+  if (isNeonDataBackend()) return <TodayTodosNeon />;
+  return <TodayTodosConvex />;
+}

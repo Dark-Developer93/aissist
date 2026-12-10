@@ -5,27 +5,51 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "convex/react";
 
 import { api } from "@/convex/_generated/api";
+import { isNeonDataBackend } from "@/lib/data/backend";
+import { useNeonPreferences } from "@/lib/query/hooks";
 
 /**
- * After Google sign-in we land on /loggedin/start, then send the user to
+ * After sign-in we land on /loggedin/start, then send the user to
  * Inbox or Today based on their saved preference.
  */
-export default function LandingRedirect() {
+function LandingRedirectView({
+  defaultLandingPage,
+}: {
+  defaultLandingPage: "inbox" | "today" | undefined;
+}) {
   const router = useRouter();
-  const prefs = useQuery(api.preferences.get);
   const redirected = useRef(false);
 
   useEffect(() => {
-    if (!prefs || redirected.current) return;
+    if (!defaultLandingPage || redirected.current) return;
     redirected.current = true;
     const target =
-      prefs.defaultLandingPage === "today" ? "/loggedin/today" : "/loggedin";
+      defaultLandingPage === "today" ? "/loggedin/today" : "/loggedin";
     router.replace(target);
-  }, [prefs, router]);
+  }, [defaultLandingPage, router]);
 
   return (
     <p role="status" className="text-sm text-brand-muted">
       Taking you to your workspace…
     </p>
   );
+}
+
+function LandingRedirectConvex() {
+  const prefs = useQuery(api.preferences.get);
+  return <LandingRedirectView defaultLandingPage={prefs?.defaultLandingPage} />;
+}
+
+function LandingRedirectNeon() {
+  const neonPrefs = useNeonPreferences();
+  return (
+    <LandingRedirectView
+      defaultLandingPage={neonPrefs.data?.defaultLandingPage}
+    />
+  );
+}
+
+export default function LandingRedirect() {
+  if (isNeonDataBackend()) return <LandingRedirectNeon />;
+  return <LandingRedirectConvex />;
 }

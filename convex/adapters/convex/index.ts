@@ -1,8 +1,3 @@
-// Check for the required environment variable at the start
-if (process.env.CONVEX_AUTH_ADAPTER_SECRET === undefined) {
-  throw new Error("Missing CONVEX_AUTH_ADAPTER_SECRET environment variable");
-}
-
 import { Adapter } from "@auth/core/adapters";
 
 import * as account from "./account";

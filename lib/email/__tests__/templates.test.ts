@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { render } from "@react-email/render";
+
+import ResetPasswordEmail from "../templates/resetPassword";
+import VerifyEmail from "../templates/verifyEmail";
+import WelcomeEmail from "../templates/welcome";
+
+describe("auth email templates", () => {
+  it("renders verify, reset, and welcome with brand colors", async () => {
+    const verify = await render(
+      VerifyEmail({ name: "Abdullah", url: "https://example.com/verify" }),
+    );
+    const reset = await render(
+      ResetPasswordEmail({ url: "https://example.com/reset" }),
+    );
+    const welcome = await render(
+      WelcomeEmail({ name: "Abdullah", url: "https://example.com/" }),
+    );
+
+    expect(verify).toContain("Confirm your email");
+    expect(verify).toContain("#19140F");
+    expect(verify).toContain("#EEA02B");
+    expect(reset).toContain("Reset your password");
+    expect(welcome).toContain("Welcome to AIssist");
+    expect(welcome).toContain("#FAF6EE");
+  });
+});
