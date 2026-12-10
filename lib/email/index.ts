@@ -1,0 +1,108 @@
+import { render } from "@react-email/render";
+import nodemailer, { type Transporter } from "nodemailer";
+import { z } from "zod";
+
+import ResetPasswordEmail from "./templates/resetPassword";
+import VerifyEmail from "./templates/verifyEmail";
+import WelcomeEmail from "./templates/welcome";
+
+export type AuthEmailTemplate = "verifyEmail" | "resetPassword" | "welcome";
+
+type SendAuthEmailProps = {
+  to: string;
+  templateName: AuthEmailTemplate;
+  variables: { name?: string; url: string };
+};
+
+const SUBJECTS: Record<AuthEmailTemplate, string> = {
+  verifyEmail: "Verify your email — AIssist",
+  resetPassword: "Reset your password — AIssist",
+  welcome: "Welcome to AIssist",
+};
+
+let transporter: Transporter | null = null;
+
+function emailEnv() {
+  return {
+    host: process.env.EMAIL_SERVER_HOST,
+    port: Number(process.env.EMAIL_SERVER_PORT ?? "465"),
+    user: process.env.EMAIL_SERVER_USER,
+    pass: process.env.EMAIL_SERVER_PASSWORD,
+    from: process.env.EMAIL_FROM,
+  };
+}
+
+/** Lazy SMTP transporter so builds and unit tests don't open sockets. */
+export function getEmailTransporter(): Transporter {
+  if (transporter) return transporter;
+  const env = emailEnv();
+  if (!env.host || !env.user || !env.pass || !env.from) {
+    throw new Error(
+      "Email is not configured (EMAIL_SERVER_HOST / USER / PASSWORD / EMAIL_FROM)",
+    );
+  }
+  transporter = nodemailer.createTransport({
+    host: env.host,
+    port: env.port,
+    secure: env.port === 465,
+    auth: { user: env.user, pass: env.pass },
+  });
+  return transporter;
+}
+
+/** Test-only: clear the lazy SMTP singleton between cases. */
+export function resetEmailTransporterForTests(): void {
+  transporter = null;
+}
+
+async function renderTemplate(
+  templateName: AuthEmailTemplate,
+  variables: { name?: string; url: string },
+): Promise<string> {
+  switch (templateName) {
+    case "verifyEmail":
+      return render(VerifyEmail(variables));
+    case "resetPassword":
+      return render(ResetPasswordEmail(variables));
+    case "welcome":
+      return render(WelcomeEmail(variables));
+    default: {
+      const exhaustive: never = templateName;
+      throw new Error(`Unknown email template: ${exhaustive}`);
+    }
+  }
+}
+
+export async function sendAuthEmail({
+  to,
+  templateName,
+  variables,
+}: SendAuthEmailProps): Promise<void> {
+  z.string().email().parse(to);
+  const html = await renderTemplate(templateName, variables);
+  const from = process.env.EMAIL_FROM;
+  if (!from) {
+    throw new Error("EMAIL_FROM is not set");
+  }
+  await getEmailTransporter().sendMail({
+    from: { name: "AIssist", address: from },
+    to,
+    subject: SUBJECTS[templateName],
+    html,
+  });
+}
+
+/**
+ * Fire-and-forget wrapper for auth callbacks. Logs failures instead of
+ * failing the auth request (timing-attack friendly).
+ */
+export function queueAuthEmail(props: SendAuthEmailProps): void {
+  // Intentionally not awaited (auth callbacks / timing).
+  sendAuthEmail(props).catch((error) => {
+    // eslint-disable-next-line no-console -- auth email failures must not break signup
+    console.error("Failed to send auth email", {
+      template: props.templateName,
+      error: error instanceof Error ? error.message : error,
+    });
+  });
+}

@@ -27,8 +27,32 @@ jobs:
       CONVEX_AUTH_ADAPTER_SECRET: ci-placeholder
       JWKS: '{"keys":[]}'
       AUTH_SECRET: ci-placeholder
+      BETTER_AUTH_SECRET: ci-placeholder-better-auth-secret-32chars
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      DATABASE_URL: postgresql://aissist:aissist@127.0.0.1:5432/aissist
+      DATABASE_URL_UNPOOLED: postgresql://aissist:aissist@127.0.0.1:5432/aissist
       GOOGLE_CLIENT_ID: ci-placeholder
       GOOGLE_CLIENT_SECRET: ci-placeholder
+      EMAIL_SERVER_HOST: localhost
+      EMAIL_SERVER_PORT: "1025"
+      EMAIL_SERVER_USER: ci
+      EMAIL_SERVER_PASSWORD: ci
+      EMAIL_FROM: ci@example.com
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: aissist
+          POSTGRES_PASSWORD: aissist
+          POSTGRES_DB: aissist
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aissist -d aissist"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +72,13 @@ jobs:
 
       - name: Install
         run: yarn install --frozen-lockfile
+
+      - name: Enable pgvector
+        run: |
+          PGPASSWORD=aissist psql -h 127.0.0.1 -U aissist -d aissist -c "CREATE EXTENSION IF NOT EXISTS vector;"
+
+      - name: Apply Drizzle migrations
+        run: yarn db:migrate
 
       - name: Typecheck
         run: yarn tsc --noEmit

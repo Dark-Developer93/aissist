@@ -22,6 +22,8 @@ const CONVEX_SITE_URL = process.env.NEXT_PUBLIC_CONVEX_URL!.replace(
   ".site"
 );
 export const { handlers, signIn, signOut, auth } = NextAuth({
+  // Better Auth owns /api/auth; keep Convex NextAuth on a side path until phase 4.
+  basePath: "/api/convex-auth",
   providers: [
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID,
