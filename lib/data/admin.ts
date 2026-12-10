@@ -5,6 +5,7 @@ import { aiCalls, user } from "@/db/schema";
 import { isAdminEmail } from "@/convex/lib/admin";
 import { computeAiCallStats } from "@/convex/lib/aiStats";
 import type { AiFeature } from "@/convex/lib/aiCallSchema";
+import { isAdminRole } from "@/lib/admin/roles";
 import { getOptionalUser } from "@/lib/require-user";
 
 const LIST_MAX = 200;
@@ -12,14 +13,25 @@ const USERS_MAX = 100;
 const STATS_WINDOW_DAYS = 30;
 const STATS_MAX_ROWS = 5000;
 
+function userLooksAdmin(current: {
+  email: string;
+  role?: string | null;
+}): boolean {
+  return isAdminRole(current.role) || isAdminEmail(current.email);
+}
+
 export async function viewerIsAdmin(): Promise<boolean> {
   const current = await getOptionalUser();
-  return isAdminEmail(current?.email);
+  if (!current) return false;
+  return userLooksAdmin(current as { email: string; role?: string | null });
 }
 
 export async function requireAdmin(): Promise<{ id: string; email: string }> {
   const current = await getOptionalUser();
-  if (!current || !isAdminEmail(current.email)) {
+  if (
+    !current ||
+    !userLooksAdmin(current as { email: string; role?: string | null })
+  ) {
     throw new Error("Admin only");
   }
   return { id: current.id, email: current.email };

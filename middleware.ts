@@ -36,16 +36,19 @@ const AUTH_PATHS = new Set([
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isLoggedInArea = pathname.startsWith("/loggedin");
+  const isAdminArea = pathname.startsWith("/admin");
   const isAuthPage = AUTH_PATHS.has(pathname);
 
-  if (!isLoggedInArea && !isAuthPage) {
+  if (!isLoggedInArea && !isAdminArea && !isAuthPage) {
     return NextResponse.next();
   }
 
   const signedIn = isSignedIn(request);
 
-  if (isLoggedInArea && !signedIn) {
-    return NextResponse.redirect(new URL("/auth/login", request.url));
+  if ((isLoggedInArea || isAdminArea) && !signedIn) {
+    const login = new URL("/auth/login", request.url);
+    if (isAdminArea) login.searchParams.set("next", pathname);
+    return NextResponse.redirect(login);
   }
 
   if (isAuthPage && signedIn && pathname !== "/auth/verify") {
@@ -58,6 +61,8 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     "/loggedin/:path*",
+    "/admin",
+    "/admin/:path*",
     "/auth/login",
     "/auth/signup",
     "/auth/verify",

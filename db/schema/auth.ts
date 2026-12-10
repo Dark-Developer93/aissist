@@ -30,8 +30,7 @@ export const user = pgTable("user", {
   /** Optional SaaS plan; missing / default means free. */
   plan: userPlanEnum("plan").notNull().default("free"),
   /**
-   * Better Auth admin plugin fields (leave in place for the upcoming
-   * admin dashboard branch). Default role is `user`.
+   * Better Auth admin plugin fields. Default role is `user`.
    */
   role: text("role").notNull().default("user"),
   banned: boolean("banned").notNull().default(false),

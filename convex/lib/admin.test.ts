@@ -1,33 +1,37 @@
-import { describe, expect, it } from "vitest";
+/* eslint-disable import/no-extraneous-dependencies -- vitest is a test-only import */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_ADMIN_EMAILS, isAdminEmail, parseAdminEmails } from "./admin";
 
 describe("isAdminEmail", () => {
+  beforeEach(() => {
+    // Isolate from whatever ADMIN_EMAILS the host/CI process may have set.
+    vi.stubEnv("ADMIN_EMAILS", "");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("allows the default admin", () => {
     expect(DEFAULT_ADMIN_EMAILS).toContain("eng.abdullahhasan2016@gmail.com");
-    expect(isAdminEmail("eng.abdullahhasan2016@gmail.com", undefined)).toBe(
-      true,
-    );
+    expect(isAdminEmail("eng.abdullahhasan2016@gmail.com")).toBe(true);
   });
 
   it("ignores case and surrounding spaces", () => {
-    expect(isAdminEmail("  Eng.AbdullahHasan2016@Gmail.com ", undefined)).toBe(
-      true,
-    );
+    expect(isAdminEmail("  Eng.AbdullahHasan2016@Gmail.com ")).toBe(true);
   });
 
   it("denies other users", () => {
-    expect(isAdminEmail("someone@example.com", undefined)).toBe(false);
-    expect(isAdminEmail("eng.abdullahhasan2016+x@gmail.com", undefined)).toBe(
-      false,
-    );
+    expect(isAdminEmail("someone@example.com")).toBe(false);
+    expect(isAdminEmail("eng.abdullahhasan2016+x@gmail.com")).toBe(false);
   });
 
   it("denies a missing or empty email", () => {
-    expect(isAdminEmail(undefined, undefined)).toBe(false);
-    expect(isAdminEmail(null, undefined)).toBe(false);
-    expect(isAdminEmail("", undefined)).toBe(false);
-    expect(isAdminEmail("   ", undefined)).toBe(false);
+    expect(isAdminEmail(undefined)).toBe(false);
+    expect(isAdminEmail(null)).toBe(false);
+    expect(isAdminEmail("")).toBe(false);
+    expect(isAdminEmail("   ")).toBe(false);
   });
 
   it("lets ADMIN_EMAILS replace the default list, and ignores a blank value", () => {
@@ -44,5 +48,11 @@ describe("isAdminEmail", () => {
     expect(parseAdminEmails(" , ")).toEqual([
       "eng.abdullahhasan2016@gmail.com",
     ]);
+  });
+
+  it("reads process.env.ADMIN_EMAILS when no override is passed", () => {
+    vi.stubEnv("ADMIN_EMAILS", "env-only@example.com");
+    expect(isAdminEmail("env-only@example.com")).toBe(true);
+    expect(isAdminEmail("eng.abdullahhasan2016@gmail.com")).toBe(false);
   });
 });

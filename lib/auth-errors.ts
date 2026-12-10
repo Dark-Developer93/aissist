@@ -6,3 +6,5 @@ export class UnauthorizedError extends Error {
     this.name = "UnauthorizedError";
   }
 }
+
+export { ForbiddenError } from "@/lib/admin/forbidden";
