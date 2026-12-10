@@ -84,7 +84,8 @@ export async function trackedEmbed(
 
 /**
  * Returns how long to wait when the user has used up their per-minute
- * share of generations, or null when they can go ahead.
+ * share of Gemini calls (generate + embed), or null when they can go ahead.
+ * Used by /ai/chat, /ai/capture, suggest-missing-tasks, search, and smart features.
  */
 export async function checkRateLimit(
   ctx: Ctx,
@@ -99,4 +100,17 @@ export async function checkRateLimit(
     return null;
   }
   return { retryAfterSeconds: retryAfterSeconds(window.oldest, now) };
+}
+
+/** Throws when the caller is over the shared 12/min Gemini budget. */
+export async function assertNotRateLimited(
+  ctx: Ctx,
+  userId: Id<"users">,
+): Promise<void> {
+  const limited = await checkRateLimit(ctx, userId);
+  if (limited) {
+    throw new Error(
+      `You're sending requests faster than the free Gemini tier allows. Try again in ${limited.retryAfterSeconds}s.`,
+    );
+  }
 }

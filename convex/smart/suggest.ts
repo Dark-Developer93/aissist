@@ -2,8 +2,8 @@ import { v } from "convex/values";
 
 import { internal } from "../_generated/api";
 import { action } from "../_generated/server";
-import { handleUserId } from "../auth";
-import { checkRateLimit, trackedEmbed } from "../lib/aiTracking";
+import { assertNotRateLimited, trackedEmbed } from "../lib/aiTracking";
+import { getAuthUserId } from "../lib/ownership";
 import {
   suggestMetaFromSimilar,
   type MetaSuggestion,
@@ -39,7 +39,7 @@ export const meta = action({
     title: v.string(),
   },
   handler: async (ctx, { title }): Promise<SuggestMetaResult> => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new Error("You need to be signed in");
     }
@@ -56,12 +56,7 @@ export const meta = action({
       };
     }
 
-    const limited = await checkRateLimit(ctx, userId);
-    if (limited) {
-      throw new Error(
-        `Rate limited. Try again in ${limited.retryAfterSeconds}s`,
-      );
-    }
+    await assertNotRateLimited(ctx, userId);
 
     const vector = await trackedEmbed(
       ctx,

@@ -2,8 +2,8 @@ import { v } from "convex/values";
 
 import { internal } from "../_generated/api";
 import { action } from "../_generated/server";
-import { handleUserId } from "../auth";
-import { checkRateLimit, trackedEmbed } from "../lib/aiTracking";
+import { assertNotRateLimited, trackedEmbed } from "../lib/aiTracking";
+import { getAuthUserId } from "../lib/ownership";
 import {
   DUPLICATE_RESULT_LIMIT,
   DUPLICATE_SOFT_SCORE,
@@ -37,8 +37,11 @@ export const check = action({
     title: v.string(),
     excludeTodoId: v.optional(v.string()),
   },
-  handler: async (ctx, { title, excludeTodoId }): Promise<DuplicateCheckResult> => {
-    const userId = await handleUserId(ctx);
+  handler: async (
+    ctx,
+    { title, excludeTodoId },
+  ): Promise<DuplicateCheckResult> => {
+    const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new Error("You need to be signed in");
     }
@@ -47,12 +50,7 @@ export const check = action({
       return { matches: [], severity: "none" };
     }
 
-    const limited = await checkRateLimit(ctx, userId);
-    if (limited) {
-      throw new Error(
-        `Rate limited. Try again in ${limited.retryAfterSeconds}s`,
-      );
-    }
+    await assertNotRateLimited(ctx, userId);
 
     const vector = await trackedEmbed(
       ctx,

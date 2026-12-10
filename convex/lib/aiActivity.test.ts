@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildAiCallRecord, classifyAiError } from "./aiActivity";
 import { GeminiCallError } from "./gemini";
-import { isOverLimit, retryAfterSeconds } from "./rateLimit";
+import { isOverLimit, retryAfterSeconds, shouldRateLimit } from "./rateLimit";
 
 const userId = "users|alice" as never;
 
@@ -77,5 +77,12 @@ describe("rate limit", () => {
     expect(isOverLimit(12)).toBe(true);
     expect(retryAfterSeconds(10_000, 40_000)).toBe(30);
     expect(retryAfterSeconds(0, 70_000)).toBe(1);
+  });
+
+  it("blocks only when the shared window is full and has an oldest call", () => {
+    // Suggest/search share this gate with /ai/chat and /ai/capture.
+    expect(shouldRateLimit(12, 1_000)).toBe(true);
+    expect(shouldRateLimit(11, 1_000)).toBe(false);
+    expect(shouldRateLimit(12, null)).toBe(false);
   });
 });

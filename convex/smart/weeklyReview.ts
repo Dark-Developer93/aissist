@@ -2,12 +2,9 @@ import { v } from "convex/values";
 
 import { internal } from "../_generated/api";
 import { action } from "../_generated/server";
-import { handleUserId } from "../auth";
-import {
-  checkRateLimit,
-  trackedGenerateText,
-} from "../lib/aiTracking";
+import { checkRateLimit, trackedGenerateText } from "../lib/aiTracking";
 import { isValidTzOffset } from "../lib/dates";
+import { getAuthUserId } from "../lib/ownership";
 import {
   bucketWeeklyTasks,
   summarizeWeek,
@@ -39,7 +36,7 @@ export const generate = action({
     tzOffsetMinutes: v.number(),
   },
   handler: async (ctx, { tzOffsetMinutes }): Promise<WeeklyReviewResult> => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new Error("You need to be signed in");
     }

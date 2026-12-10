@@ -3,13 +3,9 @@ import { z } from "zod";
 
 import { internal } from "../_generated/api";
 import { action, mutation } from "../_generated/server";
-import { handleUserId } from "../auth";
-import {
-  checkRateLimit,
-  trackedGenerateText,
-} from "../lib/aiTracking";
+import { checkRateLimit, trackedGenerateText } from "../lib/aiTracking";
 import { dayBounds, isValidTzOffset } from "../lib/dates";
-import { isOwnedBy } from "../lib/assistant/validation";
+import { getAuthUserId, getOwnedTodo } from "../lib/ownership";
 import {
   applyModelOrder,
   buildDayPlan,
@@ -63,7 +59,7 @@ export const propose = action({
     ctx,
     { tzOffsetMinutes, limit, useAi },
   ): Promise<PlanProposeResult> => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new Error("You need to be signed in");
     }
@@ -94,6 +90,7 @@ export const propose = action({
     const shouldUseAi = useAi !== false && plan.items.length > 1;
 
     if (shouldUseAi) {
+      // Soft-skip Gemini when over budget; the deterministic plan still returns.
       const limited = await checkRateLimit(ctx, userId);
       if (!limited) {
         try {
@@ -143,7 +140,7 @@ export const propose = action({
 /**
  * Accepts a day plan: writes `planOrder` in the accepted sequence (clearing
  * any previous plan), moves tasks onto today when needed, and re-checks
- * ownership per task.
+ * ownership per task via getOwnedTodo.
  */
 export const accept = mutation({
   args: {
@@ -154,7 +151,7 @@ export const accept = mutation({
     ctx,
     { taskIds, tzOffsetMinutes },
   ): Promise<{ updated: number }> => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new Error("You need to be signed in");
     }
@@ -181,8 +178,8 @@ export const accept = mutation({
       const id = ctx.db.normalizeId("todos", ordered[index]);
       if (!id) continue;
       // eslint-disable-next-line no-await-in-loop
-      const doc = await ctx.db.get(id);
-      if (!doc || !isOwnedBy(doc, userId) || doc.isCompleted) continue;
+      const doc = await getOwnedTodo(ctx, id, userId);
+      if (!doc || doc.isCompleted) continue;
       const patch: { planOrder: number; dueDate?: number } = {
         planOrder: index,
       };

@@ -2,7 +2,7 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "../_generated/dataModel";
 import { internalQuery, type QueryCtx } from "../_generated/server";
-import { isOwnedBy } from "../lib/assistant/validation";
+import { getOwnedTodo } from "../lib/ownership";
 
 type UserId = Id<"users">;
 
@@ -113,8 +113,8 @@ export const getTodosByIds = internalQuery({
       const id = ctx.db.normalizeId("todos", raw);
       if (!id) continue;
       // eslint-disable-next-line no-await-in-loop
-      const doc = await ctx.db.get(id);
-      if (doc && isOwnedBy(doc, userId)) {
+      const doc = await getOwnedTodo(ctx, id, userId);
+      if (doc) {
         docs.push(doc);
       }
     }

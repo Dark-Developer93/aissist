@@ -3,8 +3,8 @@ import { v } from "convex/values";
 import { action, internalQuery } from "../_generated/server";
 import { api, internal } from "../_generated/api";
 import { Doc, Id } from "../_generated/dataModel";
-import { handleUserId } from "../auth";
-import { trackedEmbed } from "../lib/aiTracking";
+import { getAuthUserId } from "../lib/ownership";
+import { assertNotRateLimited, trackedEmbed } from "../lib/aiTracking";
 
 const RESULT_LIMIT = 16;
 
@@ -12,7 +12,7 @@ const RESULT_LIMIT = 16;
 export const getParentIdsOfSubTodos = internalQuery({
   args: { ids: v.array(v.id("subTodos")) },
   handler: async (ctx, { ids }) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (!userId) {
       return [];
     }
@@ -37,11 +37,13 @@ export const searchTasks = action({
     query: v.string(),
   },
   handler: async (ctx, { query }): Promise<Doc<"todos">[]> => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     const trimmedQuery = query.trim();
     if (!userId || !trimmedQuery) {
       return [];
     }
+
+    await assertNotRateLimited(ctx, userId);
 
     const embedding = await trackedEmbed(
       ctx,

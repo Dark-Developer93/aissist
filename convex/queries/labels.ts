@@ -1,16 +1,16 @@
 import { v } from "convex/values";
 import { internalQuery, mutation, query } from "../_generated/server";
-import { handleUserId } from "../auth";
 import {
   AI_LABEL_NAME,
   DEFAULT_LABEL_NAME,
   findSystemLabel,
 } from "../lib/systemData";
+import { getAuthUserId, getReadableLabel } from "../lib/ownership";
 
 export const getLabels = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (userId) {
       const userLabels = await ctx.db
         .query("labels")
@@ -34,16 +34,11 @@ export const getLabelByLabelId = query({
     labelId: v.id("labels"),
   },
   handler: async (ctx, { labelId }) => {
-    const userId = await handleUserId(ctx);
-    if (userId) {
-      const project = await ctx.db
-        .query("labels")
-        .filter((q) => q.eq(q.field("_id"), labelId))
-        .collect();
-
-      return project?.[0] || null;
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return null;
     }
-    return null;
+    return getReadableLabel(ctx, labelId, userId);
   },
 });
 
@@ -51,7 +46,7 @@ export const getLabelByLabelId = query({
 export const getDefaultLabel = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (!userId) {
       return null;
     }
@@ -74,7 +69,7 @@ export const createALabel = mutation({
   },
   handler: async (ctx, { name }) => {
     try {
-      const userId = await handleUserId(ctx);
+      const userId = await getAuthUserId(ctx);
       if (userId) {
         const newTaskId = await ctx.db.insert("labels", {
           userId,

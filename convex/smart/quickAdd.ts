@@ -2,8 +2,8 @@ import { v } from "convex/values";
 
 import { internal } from "../_generated/api";
 import { action } from "../_generated/server";
-import { handleUserId } from "../auth";
 import { isValidTzOffset } from "../lib/dates";
+import { getAuthUserId } from "../lib/ownership";
 import {
   looksLikeQuickAdd,
   parseQuickAdd,
@@ -32,8 +32,11 @@ export const parse = action({
     tzOffsetMinutes: v.number(),
     nowMs: v.optional(v.number()),
   },
-  handler: async (ctx, { text, tzOffsetMinutes, nowMs }): Promise<QuickAddParseResult> => {
-    const userId = await handleUserId(ctx);
+  handler: async (
+    ctx,
+    { text, tzOffsetMinutes, nowMs },
+  ): Promise<QuickAddParseResult> => {
+    const userId = await getAuthUserId(ctx);
     if (!userId) {
       throw new Error("You need to be signed in");
     }
