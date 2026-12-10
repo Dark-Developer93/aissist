@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
-import { useAction } from "convex/react";
+import { useAction, useQuery } from "convex/react";
 
 import { api } from "@/convex/_generated/api";
+import { Id } from "@/convex/_generated/dataModel";
+import AddTaskDialog from "@/components/add-tasks/AddTaskDialog";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/hooks/use-toast";
 import { formatDueDateTime } from "@/utils";
@@ -30,11 +33,69 @@ interface ReviewResult {
   suggestions: string[];
 }
 
+const taskButtonClassName =
+  "block w-full truncate rounded-md px-1.5 py-1 text-left text-brand-ink transition-colors hover:bg-brand-cream hover:text-brand-accentDark focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent";
+
+function ReviewTaskButton({
+  label,
+  meta,
+  onOpen,
+}: {
+  label: string;
+  meta?: string;
+  onOpen: () => void;
+}) {
+  return (
+    <button type="button" onClick={onOpen} className={taskButtonClassName}>
+      {label}
+      {meta ? (
+        <span className="font-mono text-[11px] text-brand-muted">
+          {" · "}
+          {meta}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
 export default function WeeklyReview() {
   const { toast } = useToast();
   const generate = useAction(api.smart.weeklyReview.generate);
   const [loading, setLoading] = useState(false);
   const [review, setReview] = useState<ReviewResult | null>(null);
+  const [openTaskId, setOpenTaskId] = useState<Id<"todos"> | null>(null);
+
+  const reviewTaskIds = useMemo(() => {
+    if (!review) return [] as Id<"todos">[];
+    return [
+      ...new Set([
+        ...review.completed.map((task) => task.id),
+        ...review.slipped.map((task) => task.id),
+      ]),
+    ] as Id<"todos">[];
+  }, [review]);
+
+  const todos = useQuery(
+    api.queries.todos.getTodosByIds,
+    reviewTaskIds.length > 0 ? { ids: reviewTaskIds } : "skip",
+  );
+
+  const selectedTodo = todos?.find((todo) => todo._id === openTaskId);
+
+  useEffect(() => {
+    if (!openTaskId || todos === undefined) return;
+    if (!selectedTodo) {
+      toast({
+        title: "That task is no longer available",
+        duration: 3000,
+      });
+      setOpenTaskId(null);
+    }
+  }, [openTaskId, selectedTodo, todos, toast]);
+
+  const openTask = (taskId: string) => {
+    setOpenTaskId(taskId as Id<"todos">);
+  };
 
   const run = async () => {
     setLoading(true);
@@ -43,6 +104,7 @@ export default function WeeklyReview() {
         tzOffsetMinutes: new Date().getTimezoneOffset(),
       });
       setReview(result);
+      setOpenTaskId(null);
     } catch {
       toast({
         title: "Couldn't generate the weekly review",
@@ -130,14 +192,12 @@ export default function WeeklyReview() {
               ) : (
                 <ul className="space-y-1.5 text-sm">
                   {review.completed.map((task) => (
-                    <li key={task.id} className="truncate text-brand-ink">
-                      {task.title}
-                      {task.projectName ? (
-                        <span className="text-brand-muted">
-                          {" "}
-                          · {task.projectName}
-                        </span>
-                      ) : null}
+                    <li key={task.id}>
+                      <ReviewTaskButton
+                        label={task.title}
+                        meta={task.projectName}
+                        onOpen={() => openTask(task.id)}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -154,12 +214,12 @@ export default function WeeklyReview() {
               ) : (
                 <ul className="space-y-1.5 text-sm">
                   {review.slipped.map((task) => (
-                    <li key={task.id} className="truncate text-brand-ink">
-                      {task.title}
-                      <span className="font-mono text-[11px] text-brand-muted">
-                        {" "}
-                        · due {formatDueDateTime(task.dueDate)}
-                      </span>
+                    <li key={task.id}>
+                      <ReviewTaskButton
+                        label={task.title}
+                        meta={`due ${formatDueDateTime(task.dueDate)}`}
+                        onOpen={() => openTask(task.id)}
+                      />
                     </li>
                   ))}
                 </ul>
@@ -179,6 +239,15 @@ export default function WeeklyReview() {
           </section>
         </div>
       )}
+
+      <Dialog
+        open={Boolean(openTaskId && selectedTodo)}
+        onOpenChange={(open) => {
+          if (!open) setOpenTaskId(null);
+        }}
+      >
+        {selectedTodo ? <AddTaskDialog data={selectedTodo} /> : null}
+      </Dialog>
     </div>
   );
 }
