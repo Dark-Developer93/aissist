@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
 import "@/app/globals.css";
 import { fontSans, fontVariables } from "@/lib/fonts";
@@ -11,6 +11,12 @@ export const metadata: Metadata = {
     "AIssist is a realtime task manager that uses Gemini to suggest the tasks you missed, prioritizes what matters, and keeps every project organized.",
   keywords:
     "AIssist, todo app, task management, AI task suggestions, productivity, Next.js, Convex",
+  // Icons come from app/icon.svg, app/favicon.ico, and app/apple-icon.png
+  // via Next.js metadata file conventions. PWA icons live in app/manifest.ts.
+};
+
+export const viewport: Viewport = {
+  themeColor: "#19140F",
 };
 
 export default function RootLayout({

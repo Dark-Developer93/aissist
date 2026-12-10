@@ -1,16 +1,6 @@
-import type { Metadata } from "next";
-
 import { auth } from "@/auth";
 import AssistantLauncher from "@/components/assistant/AssistantLauncher";
 import { Provider } from "@/components/providers/Provider";
-
-export const metadata: Metadata = {
-  icons: {
-    icon: "/favicon.ico",
-    shortcut: "/favicon-16x16.png",
-    apple: "/apple-touch-icon.png",
-  },
-};
 
 export default async function LoggedInLayout({
   children,
