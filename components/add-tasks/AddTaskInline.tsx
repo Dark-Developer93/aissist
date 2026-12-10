@@ -77,6 +77,7 @@ export default function AddTaskInline({
   setShowAddTask,
   parentTask,
   projectId: myProjectId,
+  labelId: myLabelId,
   initialTaskName = "",
   dueToday = false,
   autoFocus = false,
@@ -85,6 +86,7 @@ export default function AddTaskInline({
   setShowAddTask: Dispatch<SetStateAction<boolean>>;
   parentTask?: Doc<"todos">;
   projectId?: Id<"projects">;
+  labelId?: Id<"labels">;
   initialTaskName?: string;
   dueToday?: boolean;
   autoFocus?: boolean;
@@ -98,7 +100,7 @@ export default function AddTaskInline({
   const defaultLabel = useQuery(api.queries.labels.getDefaultLabel);
   const taskNameRef = useRef<HTMLInputElement | null>(null);
 
-  const labelId = parentTask?.labelId || defaultLabel?._id || "";
+  const labelId = myLabelId || parentTask?.labelId || defaultLabel?._id || "";
   const priority = parentTask?.priority?.toString() || "2";
   const parentId = parentTask?._id;
   const projectId =
