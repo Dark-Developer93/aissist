@@ -12,9 +12,14 @@ import { formatDate } from "@/utils";
 import Loading from "@/components/loading/Loading";
 
 const TodayTodos = () => {
+  const tzOffsetMinutes = new Date().getTimezoneOffset();
   const todos = useQuery(api.queries.todos.get);
-  const todayTodos = useQuery(api.queries.todos.todayTodos);
-  const overdueTodos = useQuery(api.queries.todos.overdueTodos);
+  const todayTodos = useQuery(api.queries.todos.todayTodos, {
+    tzOffsetMinutes,
+  });
+  const overdueTodos = useQuery(api.queries.todos.overdueTodos, {
+    tzOffsetMinutes,
+  });
 
   if (
     todos === undefined ||

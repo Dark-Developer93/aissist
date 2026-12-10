@@ -67,6 +67,56 @@ export function dayBounds(
   return { start: safeStart, end: safeStart + DAY_MS };
 }
 
+/** True when `dueDate` falls on the user's local calendar day containing `nowMs`. */
+export function isDueToday(
+  dueDate: number,
+  nowMs: number,
+  tzOffsetMinutes: number,
+): boolean {
+  const { start, end } = dayBounds(nowMs, tzOffsetMinutes);
+  return dueDate >= start && dueDate < end;
+}
+
+/** True when `dueDate` is before the start of the user's local day. */
+export function isOverdue(
+  dueDate: number,
+  nowMs: number,
+  tzOffsetMinutes: number,
+): boolean {
+  const { start } = dayBounds(nowMs, tzOffsetMinutes);
+  return dueDate < start;
+}
+
+/** True when `dueDate` is on a local day after today (Upcoming, not Today). */
+export function isUpcoming(
+  dueDate: number,
+  nowMs: number,
+  tzOffsetMinutes: number,
+): boolean {
+  const { end } = dayBounds(nowMs, tzOffsetMinutes);
+  return dueDate >= end;
+}
+
+/**
+ * Group todos by local due date (`YYYY-MM-DD` in the user's timezone).
+ * Only includes tasks due after the end of the user's local today.
+ */
+export function groupUpcomingByLocalDate<T extends { dueDate: number }>(
+  todos: T[],
+  nowMs: number,
+  tzOffsetMinutes: number,
+): Record<string, T[]> {
+  const grouped: Record<string, T[]> = {};
+  for (const todo of todos) {
+    if (!isUpcoming(todo.dueDate, nowMs, tzOffsetMinutes)) {
+      continue;
+    }
+    const key = dueDateToIsoDate(todo.dueDate, tzOffsetMinutes);
+    grouped[key] = (grouped[key] || []).concat(todo);
+  }
+  return grouped;
+}
+
 /** Human date for previews, e.g. "Mon, Dec 14, 2026". */
 export function formatDueDate(ms: number, tzOffsetMinutes: number): string {
   return shifted(ms, tzOffsetMinutes).toLocaleDateString("en-US", {
