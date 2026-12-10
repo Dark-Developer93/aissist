@@ -36,7 +36,7 @@ export default function SubTaskDetailsDialog({
     projectId: subtask.projectId,
   });
   const label = useQuery(api.queries.labels.getLabelByLabelId, {
-    labelId: parent.labelId,
+    labelId: subtask.labelId,
   });
 
   const origin = getTaskDialogOrigin(pathname, {
