@@ -92,7 +92,9 @@ export const propose = action({
     if (shouldUseAi) {
       // Soft-skip Gemini when over budget; the deterministic plan still returns.
       const limited = await checkRateLimit(ctx, userId);
-      if (!limited) {
+      if (limited) {
+        aiNote = `AI refine skipped — try again in about ${limited.retryAfterSeconds}s.`;
+      } else {
         try {
           const prompt = [
             "You are helping plan a focused workday.",
