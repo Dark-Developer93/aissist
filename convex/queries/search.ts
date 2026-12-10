@@ -4,7 +4,7 @@ import { action, internalQuery } from "../_generated/server";
 import { api, internal } from "../_generated/api";
 import { Doc, Id } from "../_generated/dataModel";
 import { handleUserId } from "../auth";
-import { embedContentWithRetry } from "../lib/gemini";
+import { trackedEmbed } from "../lib/aiTracking";
 
 const RESULT_LIMIT = 16;
 
@@ -43,7 +43,11 @@ export const searchTasks = action({
       return [];
     }
 
-    const embedding = await embedContentWithRetry(trimmedQuery);
+    const embedding = await trackedEmbed(
+      ctx,
+      { userId, feature: "search" },
+      trimmedQuery,
+    );
 
     const [todoMatches, subTodoMatches] = await Promise.all([
       ctx.vectorSearch("todos", "by_embedding", {

@@ -1,6 +1,8 @@
 import { defineSchema, defineTable } from "convex/server";
 import { Validator, v } from "convex/values";
 
+import { aiCallFields } from "./lib/aiCallSchema";
+
 // The users, accounts, sessions and verificationTokens tables are modeled
 // from https://authjs.dev/getting-started/adapters#models
 
@@ -112,4 +114,7 @@ export default defineSchema({
     dimensions: 1536,
     filterFields: ["userId"],
   }),
+  // One row per Gemini request made on a user's behalf (AI activity page).
+  // Metadata only: no prompts, task text or model output is stored.
+  aiCalls: defineTable(aiCallFields).index("by_user", ["userId"]),
 });

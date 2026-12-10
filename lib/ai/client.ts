@@ -1,0 +1,171 @@
+import {
+  AI_ERROR_CODES,
+  createEventParser,
+  type AiErrorBody,
+  type AiErrorCode,
+  type CaptureResponse,
+  type ChatEvent,
+  type ChatRequest,
+} from "@/convex/lib/assistant/protocol";
+
+// Browser side of the AI endpoints (Convex HTTP actions on the .site
+// domain). Requests are authenticated with the same Convex token the rest
+// of the app already uses.
+
+export function convexSiteUrl(): string {
+  const url = process.env.NEXT_PUBLIC_CONVEX_URL ?? "";
+  return url.replace(/\.cloud\/?$/, ".site");
+}
+
+const FRIENDLY_MESSAGES: Record<AiErrorCode, string> = {
+  rate_limited:
+    "The free Gemini tier is at its per-minute limit. Give it a few seconds and try again.",
+  unavailable: "Gemini is busy right now. Please try again in a moment.",
+  bad_request: "That request couldn't be processed.",
+  unauthorized: "Your session expired. Refresh the page and sign in again.",
+  too_large: "That file is too large.",
+  unsupported_type: "That file type isn't supported.",
+  internal: "Something went wrong on our side. Please try again.",
+};
+
+export class AiRequestError extends Error {
+  readonly code: AiErrorCode;
+
+  readonly retryAfterSeconds?: number;
+
+  constructor(code: AiErrorCode, message?: string, retryAfterSeconds?: number) {
+    super(message || FRIENDLY_MESSAGES[code]);
+    this.name = "AiRequestError";
+    this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+function isErrorCode(value: unknown): value is AiErrorCode {
+  return (
+    typeof value === "string" &&
+    (AI_ERROR_CODES as readonly string[]).includes(value)
+  );
+}
+
+function codeForStatus(status: number): AiErrorCode {
+  if (status === 401 || status === 403) return "unauthorized";
+  if (status === 413) return "too_large";
+  if (status === 415) return "unsupported_type";
+  if (status === 429) return "rate_limited";
+  if (status >= 500) return "unavailable";
+  return "bad_request";
+}
+
+async function toError(response: Response): Promise<AiRequestError> {
+  const retryHeader = Number(response.headers.get("Retry-After"));
+  try {
+    const body = (await response.json()) as Partial<AiErrorBody>;
+    const code = isErrorCode(body.error?.code)
+      ? body.error.code
+      : codeForStatus(response.status);
+    return new AiRequestError(
+      code,
+      body.error?.message,
+      body.error?.retryAfterSeconds ??
+        (Number.isFinite(retryHeader) && retryHeader > 0
+          ? retryHeader
+          : undefined),
+    );
+  } catch {
+    return new AiRequestError(codeForStatus(response.status));
+  }
+}
+
+function networkError(error: unknown): Error {
+  if (error instanceof DOMException && error.name === "AbortError") {
+    return error;
+  }
+  return new AiRequestError(
+    "unavailable",
+    "Couldn't reach the AI service. Check your connection and try again.",
+  );
+}
+
+export async function streamChat(options: {
+  token: string;
+  body: ChatRequest;
+  signal?: AbortSignal;
+  onEvent: (event: ChatEvent) => void;
+}): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`${convexSiteUrl()}/ai/chat`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${options.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(options.body),
+      signal: options.signal,
+    });
+  } catch (error) {
+    throw networkError(error);
+  }
+  if (!response.ok || !response.body) {
+    throw await toError(response);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const parser = createEventParser();
+  try {
+    for (;;) {
+      // eslint-disable-next-line no-await-in-loop
+      const { value, done } = await reader.read();
+      if (done) break;
+      parser
+        .push(decoder.decode(value, { stream: true }))
+        .forEach(options.onEvent);
+    }
+  } catch (error) {
+    throw networkError(error);
+  }
+  parser.push(decoder.decode()).forEach(options.onEvent);
+  parser.flush().forEach(options.onEvent);
+}
+
+export async function uploadCapture(options: {
+  token: string;
+  file: Blob;
+  signal?: AbortSignal;
+}): Promise<CaptureResponse> {
+  let response: Response;
+  try {
+    response = await fetch(`${convexSiteUrl()}/ai/capture`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${options.token}`,
+        "Content-Type": options.file.type,
+        "X-Timezone-Offset": String(new Date().getTimezoneOffset()),
+      },
+      body: options.file,
+      signal: options.signal,
+    });
+  } catch (error) {
+    throw networkError(error);
+  }
+  if (!response.ok) {
+    throw await toError(response);
+  }
+  return (await response.json()) as CaptureResponse;
+}
+
+export function describeAiError(error: unknown): {
+  code: AiErrorCode;
+  message: string;
+  retryAfterSeconds?: number;
+} {
+  if (error instanceof AiRequestError) {
+    return {
+      code: error.code,
+      message: error.message,
+      retryAfterSeconds: error.retryAfterSeconds,
+    };
+  }
+  return { code: "internal", message: FRIENDLY_MESSAGES.internal };
+}

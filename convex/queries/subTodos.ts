@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { mutation, query, action } from "../_generated/server";
 import { api } from "../_generated/api";
 import { handleUserId } from "../auth";
-import { getEmbeddingsWithAI } from "./ai";
+import { trackedEmbed } from "../lib/aiTracking";
 
 export const get = query({
   args: {},
@@ -164,7 +164,12 @@ export const createSubTodoAndEmbeddings = action({
     ctx,
     { taskName, description, priority, dueDate, projectId, labelId, parentId },
   ) => {
-    const embedding = await getEmbeddingsWithAI(taskName);
+    const userId = await handleUserId(ctx);
+    // Embeddings are only logged for signed-in users; the mutation below
+    // ignores anonymous calls anyway.
+    const embedding = userId
+      ? await trackedEmbed(ctx, { userId, feature: "embedding" }, taskName)
+      : undefined;
     await ctx.runMutation(api.queries.subTodos.createASubTodo, {
       taskName,
       description,

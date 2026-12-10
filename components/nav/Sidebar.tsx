@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -8,8 +6,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { primaryItems } from "@/utils";
 import UserProfile from "../user-profile/UserProfile";
+import PrimaryNavList from "./PrimaryNavList";
 
 const Sidebar = () => {
   return (
@@ -20,16 +18,10 @@ const Sidebar = () => {
         </div>
         <div className="flex-1">
           <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
-            {primaryItems.map((item) => (
-              <Link
-                href={item.href}
-                className="flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary"
-                key={item._id}
-              >
-                <item.navicon className="h-4 w-4" />
-                {item.label}
-              </Link>
-            ))}
+            <PrimaryNavList
+              linkClassName="flex items-center gap-3 rounded-lg px-3 py-2 transition-all hover:text-primary"
+              iconClassName="h-4 w-4"
+            />
           </nav>
         </div>
         <div className="mt-auto p-4">
