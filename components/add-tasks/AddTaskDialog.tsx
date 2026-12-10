@@ -112,8 +112,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
       } else {
         await checkASubTodoMutation({ taskId: task._id });
         toast({
-          title: "✅ Task completed",
-          description: "You're a rockstar",
+          title: "Task completed",
           duration: 3000,
         });
       }
@@ -141,7 +140,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
       label: false,
     });
     toast({
-      title: "✅ Task updated successfully",
+      title: "Task updated",
       duration: 3000,
     });
   };
@@ -150,7 +149,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
     const deletedId = deleteATodoMutation({ taskId: _id });
     if (deletedId !== undefined) {
       toast({
-        title: "🗑️ Successfully deleted",
+        title: "Task deleted",
         duration: 3000,
       });
     }
@@ -158,10 +157,9 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
 
   const handleSubTaskDelete = (subTaskId: Id<"subTodos">) => {
     const deletedId = deleteASubTodoMutation({ taskId: subTaskId });
-    console.log("deletedId", deletedId);
     if (deletedId !== undefined) {
       toast({
-        title: "🗑️ Successfully deleted",
+        title: "Task deleted",
         duration: 3000,
       });
     }

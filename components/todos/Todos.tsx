@@ -26,8 +26,7 @@ const Todos = ({ items, isoverdue }: TodosProps) => {
       } else {
         await checkATodo({ taskId: task._id });
         toast({
-          title: "✅ Task completed",
-          description: "You're a rockstar",
+          title: "Task completed",
           duration: 3000,
         });
       }

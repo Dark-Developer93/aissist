@@ -55,7 +55,6 @@ export default function SuggestMissingTasks({
         duration: 3000,
       });
     } catch (error) {
-      console.error("Error in suggestMissingTasks", error);
       toast({
         title: "Failed to suggest missing tasks. Please try again later.",
         duration: 3000,
@@ -83,7 +82,6 @@ export default function SuggestMissingTasks({
         });
       }
     } catch (error) {
-      console.error("Error in suggestMissingSubTasks", error);
       toast({
         title: "Failed to suggest missing subtasks. Please try again later.",
         duration: 3000,
@@ -101,11 +99,11 @@ export default function SuggestMissingTasks({
     >
       {isLoadingSuggestMissingTasks ? (
         <div className="flex gap-2">
-          Loading Tasks (AI)
+          Suggesting tasks
           <Loader2 className="h-5 w-5 text-primary animate-spin" />
         </div>
       ) : (
-        "Suggest Missing Tasks (AI) 💖"
+        `Suggest missing ${isSubTask ? "sub-tasks" : "tasks"}`
       )}
     </Button>
   );

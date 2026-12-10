@@ -22,13 +22,11 @@ const AddProjectDialogContent = () => {
   const createAProject = useMutation(api.queries.projects.createAProject);
 
   const onSubmit = async ({ name }: any) => {
-    console.log("submitted", { name });
-
     const projectId = await createAProject({ name });
 
     if (projectId !== undefined) {
       toast({
-        title: "🚀 Successfully created a project!",
+        title: "Project created",
         duration: 3000,
       });
       form.reset({ name: "" });

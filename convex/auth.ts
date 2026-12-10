@@ -12,12 +12,10 @@ async function getViewerId(ctx: { auth: Auth }) {
   return identity.subject as Id<"users">;
 }
 
+/**
+ * Returns the signed-in user's id, or null for anonymous requests. Callers
+ * decide what an anonymous request gets (usually an empty result).
+ */
 export async function handleUserId(ctx: { auth: Auth }) {
-  const viewerId = await getViewerId(ctx);
-
-  if (viewerId !== null) {
-    console.error("user is not authenticated");
-  }
-
-  return viewerId;
+  return getViewerId(ctx);
 }

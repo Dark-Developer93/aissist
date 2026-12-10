@@ -32,8 +32,6 @@ export const suggestMissingItemsWithAi = action({
       JSON.stringify({ todos, projectName }),
     ]);
 
-    console.log({ messageContent });
-
     if (messageContent) {
       const parseAIResponse = (content: string) => {
         const jsonMatch = content.match(/```json\n([\s\S]*?)\n```/);
@@ -101,8 +99,6 @@ export const suggestMissingSubItemsWithAi = action({
         parentTodo: { taskName, description },
       }),
     ]);
-
-    console.log({ messageContent });
 
     if (messageContent) {
       const parseAIResponse = (content: string) => {
