@@ -57,7 +57,9 @@ export const generate = action({
     let suggestions: string[] = [];
 
     const limited = await checkRateLimit(ctx, userId);
-    if (!limited) {
+    if (limited) {
+      narrative = `AI narrative skipped — try again in about ${limited.retryAfterSeconds}s. Local stats still apply.`;
+    } else {
       try {
         const prompt = [
           "You are a concise productivity coach.",

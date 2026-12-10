@@ -181,6 +181,59 @@ describe("readable and owned loaders", () => {
   });
 });
 
+describe("another user's ids are rejected", () => {
+  const docs = [
+    project("alice", alice, "user"),
+    project("bob", bob, "user"),
+    label("alice", alice, "user"),
+    label("bob", bob, "user"),
+    todo("alice", alice),
+    todo("bob", bob),
+    subTodo("alice", alice),
+    subTodo("bob", bob),
+  ];
+  const ctx = fakeCtx(docs) as never;
+
+  it("blocks todo / subtodo / project / label access across users", async () => {
+    // Simulates the ownership gate used by check/update/delete mutations
+    // and by getProjectByProjectId / getLabelByLabelId.
+    expect(
+      await getOwnedTodo(ctx, "todos|bob" as Id<"todos">, alice),
+    ).toBeNull();
+    expect(
+      await getOwnedSubTodo(ctx, "subTodos|bob" as Id<"subTodos">, alice),
+    ).toBeNull();
+    expect(
+      await getOwnedUserProject(ctx, "projects|bob" as Id<"projects">, alice),
+    ).toBeNull();
+    expect(
+      await getReadableProject(ctx, "projects|bob" as Id<"projects">, alice),
+    ).toBeNull();
+    expect(
+      await getReadableLabel(ctx, "labels|bob" as Id<"labels">, alice),
+    ).toBeNull();
+  });
+
+  it("still allows alice to touch her own rows", async () => {
+    expect(
+      await getOwnedTodo(ctx, "todos|alice" as Id<"todos">, alice),
+    ).not.toBeNull();
+    expect(
+      await getOwnedSubTodo(ctx, "subTodos|alice" as Id<"subTodos">, alice),
+    ).not.toBeNull();
+    expect(
+      await getOwnedUserProject(
+        ctx,
+        "projects|alice" as Id<"projects">,
+        alice,
+      ),
+    ).not.toBeNull();
+    expect(
+      await getReadableLabel(ctx, "labels|alice" as Id<"labels">, alice),
+    ).not.toBeNull();
+  });
+});
+
 describe("getOwnedUserPreferences", () => {
   it("returns the preferences row for the given user only", async () => {
     const alicePrefs = {

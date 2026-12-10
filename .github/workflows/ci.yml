@@ -58,7 +58,7 @@ jobs:
       - name: Unit tests
         run: yarn test
 
-      # next/font Google fetch occasionally flakes in Actions with
-      # "Cannot read properties of null (reading '1')"; one retry is enough.
+      # Fonts are self-hosted via next/font/local (see lib/fonts.ts), so the
+      # old next/font Google-fetch retry is unnecessary.
       - name: Build
-        run: yarn build || (echo "Build failed (often next/font); retrying…" && yarn build)
+        run: yarn build

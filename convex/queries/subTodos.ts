@@ -2,7 +2,7 @@ import { v } from "convex/values";
 
 import { mutation, query, action } from "../_generated/server";
 import { api } from "../_generated/api";
-import { trackedEmbed } from "../lib/aiTracking";
+import { checkRateLimit, trackedEmbed } from "../lib/aiTracking";
 import {
   getAuthUserId,
   getOwnedSubTodo,
@@ -10,6 +10,7 @@ import {
   getReadableLabel,
   getReadableProject,
 } from "../lib/ownership";
+import { scheduleTitleEmbeddingRefresh } from "../lib/taskLifecycle";
 
 export const get = query({
   args: {},
@@ -170,6 +171,7 @@ export const updateSubTodo = mutation({
       if (!subTodo || !parent || !project || !label) {
         return null;
       }
+      const renamed = subTodo.taskName !== taskName;
       await ctx.db.patch(taskId, {
         taskName,
         description,
@@ -179,6 +181,9 @@ export const updateSubTodo = mutation({
         parentId,
         labelId,
       });
+      if (renamed) {
+        await scheduleTitleEmbeddingRefresh(ctx, userId, "subtask", taskId);
+      }
       return taskId;
     } catch (err) {
       console.log("Error occurred during updateSubTodo mutation", err);
@@ -203,11 +208,17 @@ export const createSubTodoAndEmbeddings = action({
     { taskName, description, priority, dueDate, projectId, labelId, parentId },
   ) => {
     const userId = await getAuthUserId(ctx);
-    // Embeddings are only logged for signed-in users; the mutation below
-    // ignores anonymous calls anyway.
-    const embedding = userId
-      ? await trackedEmbed(ctx, { userId, feature: "embedding" }, taskName)
-      : undefined;
+    let embedding: number[] | undefined;
+    if (userId) {
+      const limited = await checkRateLimit(ctx, userId);
+      if (!limited) {
+        embedding = await trackedEmbed(
+          ctx,
+          { userId, feature: "embedding" },
+          taskName,
+        );
+      }
+    }
     await ctx.runMutation(api.queries.subTodos.createASubTodo, {
       taskName,
       description,

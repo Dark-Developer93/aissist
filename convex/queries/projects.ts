@@ -8,6 +8,7 @@ import {
   getOwnedUserProject,
   getReadableProject,
 } from "../lib/ownership";
+import { deleteOwnedSubTodosForProject } from "../lib/taskLifecycle";
 
 export const getProjects = query({
   args: {},
@@ -94,6 +95,8 @@ export const deleteProject = mutation({
       if (!project) {
         return null;
       }
+      // Catch any sub-todos left after parent-task deletes (or orphans).
+      await deleteOwnedSubTodosForProject(ctx, projectId, userId);
       await ctx.db.delete(projectId);
       return projectId;
     } catch (err) {

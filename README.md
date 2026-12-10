@@ -1,36 +1,73 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# aissist
 
-## Getting Started
+aissist is a personal task manager with an AI assistant. Capture tasks by hand, from natural language, or from a voice note / photo; search them semantically; plan your day; and review the week — always with confirmations before the assistant writes anything.
 
-First, run the development server:
+## Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Next.js 14** (App Router) + TypeScript + Tailwind
+- **Convex** for the database, queries/mutations/actions, and HTTP AI endpoints
+- **NextAuth (Auth.js)** with Google sign-in, backed by a Convex adapter
+- **Google Gemini** for chat, capture, embeddings, and smart features
+- **Yarn 1.22.19** and **Node 26.x** (see `package.json` `engines`)
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Local setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Install Node 26 and Yarn 1.22.19.
+2. Clone the repo and install dependencies:
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+   ```bash
+   yarn install
+   ```
 
-## Learn More
+3. Copy `.env.example` to `.env.local` and fill in placeholder values with real secrets (never commit them).
+4. Create or link a Convex project, then push the schema and functions:
 
-To learn more about Next.js, take a look at the following resources:
+   ```bash
+   npx convex dev
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+5. Set Convex env vars (at least `GEMINI_API_KEY`, plus Auth/JWKS values as in `.env.example`).
+6. Run the Next.js app:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
+   ```bash
+   yarn dev
+   ```
 
-## Deploy on Vercel
+Open [http://localhost:3000](http://localhost:3000).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Environment variables
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+See `.env.example` for every variable with placeholder values only.
+
+| Variable | Where | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_CONVEX_URL` | Next.js | Convex deployment URL |
+| `AUTH_SECRET` | Next.js | Auth.js session secret |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Next.js | Google OAuth |
+| `CONVEX_AUTH_PRIVATE_KEY` / `JWKS` | Next.js (+ Convex `JWKS`) | Convex JWT signing |
+| `CONVEX_AUTH_ADAPTER_SECRET` | Next.js + Convex | Protects Auth.js adapter mutations |
+| `GEMINI_API_KEY` | Convex | Gemini API access |
+| `ADMIN_EMAILS` | Convex (optional) | Comma-separated admin allowlist for AI activity |
+| `AI_ALLOWED_ORIGINS` | Convex (optional) | Extra CORS origins for `/ai/*` |
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `yarn dev` | Next.js development server |
+| `yarn build` | Production build |
+| `yarn start` | Serve the production build |
+| `yarn lint` | Typecheck (`tsc --noEmit`) and ESLint |
+| `yarn test` | Vitest unit tests |
+| `npx convex dev` | Local Convex backend + codegen |
+
+## Security notes
+
+- Public Convex functions require a signed-in user and only read/write that user's data (shared system projects/labels stay readable).
+- Assistant and capture writes go through confirm cards / review UIs before anything is saved.
+- Gemini usage is rate-limited per user (shared free-tier budget across chat, capture, search, suggest, and smart features).
+
+## Deploy
+
+- **Vercel** hosts the Next.js app. Preview and production currently share the Convex deployment `calculating-porpoise-264`, so Convex function signature changes must stay backward compatible (new args optional) and schema changes must be additive.
+- Deploy Convex explicitly when backend code changes (`npx convex deploy`). This repo's PRs do not auto-deploy Convex.

@@ -2,7 +2,7 @@ import { v } from "convex/values";
 
 import { mutation, query, action } from "../_generated/server";
 import { api } from "../_generated/api";
-import { trackedEmbed } from "../lib/aiTracking";
+import { checkRateLimit, trackedEmbed } from "../lib/aiTracking";
 import {
   groupUpcomingTodos,
   resolveTodayBounds,
@@ -14,6 +14,10 @@ import {
   getReadableProject,
 } from "../lib/ownership";
 import { sortByPlanOrder } from "../lib/smart/planOrder";
+import {
+  deleteOwnedSubTodosForParent,
+  scheduleTitleEmbeddingRefresh,
+} from "../lib/taskLifecycle";
 import { hasNoDueDate, isHighPriority } from "../lib/todoFilters";
 
 export const get = query({
@@ -442,6 +446,7 @@ export const updateTodo = mutation({
       if (!project || !label) {
         return null;
       }
+      const renamed = todo.taskName !== taskName;
       await ctx.db.patch(taskId, {
         taskName,
         description,
@@ -450,6 +455,9 @@ export const updateTodo = mutation({
         projectId,
         labelId,
       });
+      if (renamed) {
+        await scheduleTitleEmbeddingRefresh(ctx, userId, "task", taskId);
+      }
       return taskId;
     } catch (err) {
       console.log("Error occurred during updateTodo mutation", err);
@@ -473,11 +481,19 @@ export const createTodoAndEmbeddings = action({
     { taskName, description, priority, dueDate, projectId, labelId },
   ) => {
     const userId = await getAuthUserId(ctx);
-    // Embeddings are only logged for signed-in users; the mutation below
-    // ignores anonymous calls anyway.
-    const embedding = userId
-      ? await trackedEmbed(ctx, { userId, feature: "embedding" }, taskName)
-      : undefined;
+    // Soft-skip the embedding when over the shared Gemini budget so the
+    // task still saves; search will pick it up after a later refresh.
+    let embedding: number[] | undefined;
+    if (userId) {
+      const limited = await checkRateLimit(ctx, userId);
+      if (!limited) {
+        embedding = await trackedEmbed(
+          ctx,
+          { userId, feature: "embedding" },
+          taskName,
+        );
+      }
+    }
     await ctx.runMutation(api.queries.todos.createATodo, {
       taskName,
       description,
@@ -541,6 +557,7 @@ export const deleteATodo = mutation({
       if (!todo) {
         return null;
       }
+      await deleteOwnedSubTodosForParent(ctx, taskId, userId);
       await ctx.db.delete(taskId);
       // db.delete resolves to undefined (null over the wire), so return
       // the id to let callers tell success from failure.
