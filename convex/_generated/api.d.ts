@@ -31,6 +31,7 @@ import type * as adapters_convex_verificationToken from "../adapters/convex/veri
 import type * as auth from "../auth.js";
 import type * as http from "../http.js";
 import type * as lib_gemini from "../lib/gemini.js";
+import type * as lib_systemData from "../lib/systemData.js";
 import type * as migrations_embeddings from "../migrations/embeddings.js";
 import type * as queries_ai from "../queries/ai.js";
 import type * as queries_labels from "../queries/labels.js";
@@ -64,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   http: typeof http;
   "lib/gemini": typeof lib_gemini;
+  "lib/systemData": typeof lib_systemData;
   "migrations/embeddings": typeof migrations_embeddings;
   "queries/ai": typeof queries_ai;
   "queries/labels": typeof queries_labels;

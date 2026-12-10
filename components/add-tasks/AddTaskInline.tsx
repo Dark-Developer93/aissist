@@ -1,6 +1,6 @@
 "use client";
 
-import { Dispatch, SetStateAction } from "react";
+import { Dispatch, SetStateAction, useEffect } from "react";
 import { CalendarIcon, Inbox, List, Tag, Text } from "lucide-react";
 import { useAction, useQuery } from "convex/react";
 import { useForm } from "react-hook-form";
@@ -30,12 +30,7 @@ import { Doc, Id } from "@/convex/_generated/dataModel";
 import { api } from "@/convex/_generated/api";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/utils/date";
-import {
-  GET_STARTED_PROJECT_ID,
-  GET_STARTED_LABEL_ID,
-  priorityMap,
-  getPriorityLabel,
-} from "@/utils";
+import { priorityMap, getPriorityLabel } from "@/utils";
 import {
   Select,
   SelectContent,
@@ -73,14 +68,14 @@ export default function AddTaskInline({
   const { toast } = useToast();
   const projects = useQuery(api.queries.projects.getProjects) ?? [];
   const labels = useQuery(api.queries.labels.getLabels) ?? [];
+  const defaultProject = useQuery(api.queries.projects.getDefaultProject);
+  const defaultLabel = useQuery(api.queries.labels.getDefaultLabel);
 
-  const labelId = parentTask?.labelId || (GET_STARTED_LABEL_ID as Id<"labels">);
+  const labelId = parentTask?.labelId || defaultLabel?._id || "";
   const priority = parentTask?.priority?.toString() || "2";
   const parentId = parentTask?._id;
   const projectId =
-    myProjectId ||
-    parentTask?.projectId ||
-    (GET_STARTED_PROJECT_ID as Id<"projects">);
+    myProjectId || parentTask?.projectId || defaultProject?._id || "";
 
   const createASubTodoEmbeddings = useAction(
     api.queries.subTodos.createSubTodoAndEmbeddings,
@@ -103,6 +98,17 @@ export default function AddTaskInline({
     resolver: zodResolver(FormSchema),
     defaultValues,
   });
+
+  // The default project/label are looked up from Convex, so they may arrive
+  // after the first render. Fill them in unless the user already picked one.
+  useEffect(() => {
+    if (projectId && !form.getValues("projectId")) {
+      form.setValue("projectId", projectId);
+    }
+    if (labelId && !form.getValues("labelId")) {
+      form.setValue("labelId", labelId);
+    }
+  }, [form, projectId, labelId]);
 
   async function onSubmit(data: z.infer<typeof FormSchema>) {
     const { taskName, description, priority, dueDate, projectId, labelId } =
@@ -263,10 +269,7 @@ export default function AddTaskInline({
               name="labelId"
               render={({ field }) => (
                 <FormItem>
-                  <Select
-                    onValueChange={field.onChange}
-                    defaultValue={labelId || field.value}
-                  >
+                  <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
                       <SelectTrigger className="gap-2">
                         <Tag className="h-4 w-4 text-primary" />
@@ -294,10 +297,7 @@ export default function AddTaskInline({
                 name="projectId"
                 render={({ field }) => (
                   <FormItem>
-                    <Select
-                      onValueChange={field.onChange}
-                      defaultValue={projectId || field.value}
-                    >
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <Inbox className="h-4 w-4 text-primary" />

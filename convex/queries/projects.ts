@@ -3,6 +3,7 @@ import { action, mutation, query } from "../_generated/server";
 import { handleUserId } from "../auth";
 import { api } from "../_generated/api";
 import { Doc } from "../_generated/dataModel";
+import { DEFAULT_PROJECT_NAME, findSystemProject } from "../lib/systemData";
 
 export const getProjects = query({
   args: {},
@@ -39,6 +40,18 @@ export const getProjectByProjectId = query({
       return project?.[0] || null;
     }
     return null;
+  },
+});
+
+/** The project new tasks default to ("Get Started"). */
+export const getDefaultProject = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await handleUserId(ctx);
+    if (!userId) {
+      return null;
+    }
+    return findSystemProject(ctx, DEFAULT_PROJECT_NAME);
   },
 });
 
@@ -100,15 +113,15 @@ export const deleteProjectAndItsTasks = action({
         api.queries.todos.getTodosByProjectId,
         {
           projectId,
-        }
+        },
       );
 
       const promises = Promise.allSettled(
         allTasks.map(async (task: Doc<"todos">) =>
           ctx.runMutation(api.queries.todos.deleteATodo, {
             taskId: task._id,
-          })
-        )
+          }),
+        ),
       );
       const statuses = await promises;
 

@@ -1,6 +1,11 @@
 import { v } from "convex/values";
-import { mutation, query } from "../_generated/server";
+import { internalQuery, mutation, query } from "../_generated/server";
 import { handleUserId } from "../auth";
+import {
+  AI_LABEL_NAME,
+  DEFAULT_LABEL_NAME,
+  findSystemLabel,
+} from "../lib/systemData";
 
 export const getLabels = query({
   args: {},
@@ -12,7 +17,11 @@ export const getLabels = query({
         .filter((q) => q.eq(q.field("userId"), userId))
         .collect();
 
-      const systemLabels = await ctx.db.query("labels").collect();
+      // Only shared system labels; this used to return every user's labels.
+      const systemLabels = await ctx.db
+        .query("labels")
+        .filter((q) => q.eq(q.field("type"), "system"))
+        .collect();
 
       return [...systemLabels, ...userLabels];
     }
@@ -35,6 +44,27 @@ export const getLabelByLabelId = query({
       return project?.[0] || null;
     }
     return null;
+  },
+});
+
+/** The label new tasks default to ("Get Started"). */
+export const getDefaultLabel = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await handleUserId(ctx);
+    if (!userId) {
+      return null;
+    }
+    return findSystemLabel(ctx, DEFAULT_LABEL_NAME);
+  },
+});
+
+/** Id of the label AI-suggested tasks are filed under. */
+export const getAiLabelId = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const label = await findSystemLabel(ctx, AI_LABEL_NAME);
+    return label?._id ?? null;
   },
 });
 
