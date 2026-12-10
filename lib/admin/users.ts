@@ -1,7 +1,7 @@
-import { count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { count, desc, eq, ilike, or } from "drizzle-orm";
 
 import type { AppDb } from "@/db/client";
-import { adminAuditLog, aiCalls, session, todos, user } from "@/db/schema";
+import { adminAuditLog, session, user } from "@/db/schema";
 import { writeAuditLog } from "@/lib/admin/audit";
 import {
   AdminGuardError,
@@ -12,6 +12,12 @@ import {
   type AppRole,
 } from "@/lib/admin/roles";
 import { formatUsdFromMicro } from "@/lib/admin/stats";
+import {
+  aiCostMicroUsdSubquery,
+  aiRequestCountSubquery,
+  lastActiveAtSubquery,
+  taskCountSubquery,
+} from "@/lib/admin/user-aggregates";
 
 export async function countAdmins(db: AppDb): Promise<number> {
   const [row] = await db
@@ -45,10 +51,10 @@ export async function listAdminUsers(
       banExpires: user.banExpires,
       createdAt: user.createdAt,
       plan: user.plan,
-      taskCount: sql<number>`(select count(*)::int from ${todos} where ${todos.userId} = ${user.id})`,
-      aiRequestCount: sql<number>`(select count(*)::int from ${aiCalls} where ${aiCalls.userId} = ${user.id})`,
-      aiCostMicroUsd: sql<number>`(select coalesce(sum(${aiCalls.costMicroUsd}), 0)::int from ${aiCalls} where ${aiCalls.userId} = ${user.id})`,
-      lastActiveAt: sql<Date | null>`(select max(${session.updatedAt}) from ${session} where ${session.userId} = ${user.id})`,
+      taskCount: taskCountSubquery(),
+      aiRequestCount: aiRequestCountSubquery(),
+      aiCostMicroUsd: aiCostMicroUsdSubquery(),
+      lastActiveAt: lastActiveAtSubquery(),
     })
     .from(user)
     .where(where)

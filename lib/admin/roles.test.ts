@@ -72,4 +72,25 @@ describe("admin role guards", () => {
       }),
     ).toThrow(/cannot delete your own/i);
   });
+
+  it("allows demoting or banning another admin when two admins remain", () => {
+    expect(() =>
+      assertCanDemoteAdmin({
+        actorUserId: "a1",
+        targetUserId: "a2",
+        targetIsAdmin: true,
+        adminCount: 2,
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      assertCanRemoveAdminAccess({
+        actorUserId: "a1",
+        targetUserId: "a2",
+        targetIsAdmin: true,
+        adminCount: 2,
+        action: "ban",
+      }),
+    ).not.toThrow();
+  });
 });
