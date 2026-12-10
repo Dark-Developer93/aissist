@@ -51,6 +51,11 @@ import type * as lib_dates from "../lib/dates.js";
 import type * as lib_gemini from "../lib/gemini.js";
 import type * as lib_http from "../lib/http.js";
 import type * as lib_rateLimit from "../lib/rateLimit.js";
+import type * as lib_smart_duplicates from "../lib/smart/duplicates.js";
+import type * as lib_smart_parseQuickAdd from "../lib/smart/parseQuickAdd.js";
+import type * as lib_smart_planDay from "../lib/smart/planDay.js";
+import type * as lib_smart_suggestMeta from "../lib/smart/suggestMeta.js";
+import type * as lib_smart_weeklyReview from "../lib/smart/weeklyReview.js";
 import type * as lib_systemData from "../lib/systemData.js";
 import type * as migrations_embeddings from "../migrations/embeddings.js";
 import type * as queries_ai from "../queries/ai.js";
@@ -59,6 +64,12 @@ import type * as queries_projects from "../queries/projects.js";
 import type * as queries_search from "../queries/search.js";
 import type * as queries_subTodos from "../queries/subTodos.js";
 import type * as queries_todos from "../queries/todos.js";
+import type * as smart_data from "../smart/data.js";
+import type * as smart_duplicates from "../smart/duplicates.js";
+import type * as smart_planDay from "../smart/planDay.js";
+import type * as smart_quickAdd from "../smart/quickAdd.js";
+import type * as smart_suggest from "../smart/suggest.js";
+import type * as smart_weeklyReview from "../smart/weeklyReview.js";
 
 /**
  * A utility for referencing Convex functions in your app's API.
@@ -105,6 +116,11 @@ declare const fullApi: ApiFromModules<{
   "lib/gemini": typeof lib_gemini;
   "lib/http": typeof lib_http;
   "lib/rateLimit": typeof lib_rateLimit;
+  "lib/smart/duplicates": typeof lib_smart_duplicates;
+  "lib/smart/parseQuickAdd": typeof lib_smart_parseQuickAdd;
+  "lib/smart/planDay": typeof lib_smart_planDay;
+  "lib/smart/suggestMeta": typeof lib_smart_suggestMeta;
+  "lib/smart/weeklyReview": typeof lib_smart_weeklyReview;
   "lib/systemData": typeof lib_systemData;
   "migrations/embeddings": typeof migrations_embeddings;
   "queries/ai": typeof queries_ai;
@@ -113,6 +129,12 @@ declare const fullApi: ApiFromModules<{
   "queries/search": typeof queries_search;
   "queries/subTodos": typeof queries_subTodos;
   "queries/todos": typeof queries_todos;
+  "smart/data": typeof smart_data;
+  "smart/duplicates": typeof smart_duplicates;
+  "smart/planDay": typeof smart_planDay;
+  "smart/quickAdd": typeof smart_quickAdd;
+  "smart/suggest": typeof smart_suggest;
+  "smart/weeklyReview": typeof smart_weeklyReview;
 }>;
 export declare const api: FilterApi<
   typeof fullApi,

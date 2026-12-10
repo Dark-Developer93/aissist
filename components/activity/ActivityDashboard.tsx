@@ -49,6 +49,11 @@ export const FEATURE_LABELS: Record<AiFeature, string> = {
   suggest_tasks: "Suggest tasks",
   suggest_subtasks: "Suggest sub-tasks",
   embedding: "Indexing",
+  quick_add: "Quick add",
+  plan_day: "Plan my day",
+  duplicates: "Duplicate check",
+  suggest_meta: "Suggest fields",
+  weekly_review: "Weekly review",
 };
 
 const pct = (value: number) => `${Math.round(value * 1000) / 10}%`;

@@ -11,6 +11,11 @@ export const aiFeatureValidator = v.union(
   v.literal("suggest_tasks"),
   v.literal("suggest_subtasks"),
   v.literal("embedding"),
+  v.literal("quick_add"),
+  v.literal("plan_day"),
+  v.literal("duplicates"),
+  v.literal("suggest_meta"),
+  v.literal("weekly_review"),
 );
 export type AiFeature = Infer<typeof aiFeatureValidator>;
 

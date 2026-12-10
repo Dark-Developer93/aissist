@@ -1,4 +1,11 @@
-import { Activity, Calendar, CalendarDays, Grid2X2, Inbox } from "lucide-react";
+import {
+  Activity,
+  Calendar,
+  CalendarDays,
+  Grid2X2,
+  Inbox,
+  Sparkles,
+} from "lucide-react";
 
 export const primaryItems = [
   {
@@ -27,6 +34,12 @@ export const primaryItems = [
   },
   {
     _id: "5",
+    href: "/loggedin/review",
+    navicon: Sparkles,
+    label: "Weekly review",
+  },
+  {
+    _id: "6",
     href: "/loggedin/activity",
     navicon: Activity,
     label: "AI activity",
