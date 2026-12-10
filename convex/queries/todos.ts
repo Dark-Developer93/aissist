@@ -4,13 +4,27 @@ import { getStartOfDay, getEndOfDay } from "@/utils/date";
 import { mutation, query, action } from "../_generated/server";
 import { api } from "../_generated/api";
 import { Doc } from "../_generated/dataModel";
-import { handleUserId } from "../auth";
 import { trackedEmbed } from "../lib/aiTracking";
+import {
+  getAuthUserId,
+  getOwnedTodo,
+  getReadableLabel,
+  getReadableProject,
+} from "../lib/ownership";
 
 export const get = query({
   args: {},
   handler: async (ctx) => {
-    return (await ctx.db.query("todos").collect()) || [];
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return [];
+    }
+    return (
+      (await ctx.db
+        .query("todos")
+        .filter((q) => q.eq(q.field("userId"), userId))
+        .collect()) || []
+    );
   },
 });
 
@@ -19,7 +33,7 @@ export const getCompletedTodosByProjectId = query({
     projectId: v.id("projects"),
   },
   handler: async (ctx, { projectId }) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (userId) {
       return await ctx.db
         .query("todos")
@@ -37,7 +51,7 @@ export const getTodosByProjectId = query({
     projectId: v.id("projects"),
   },
   handler: async (ctx, { projectId }) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (userId) {
       return await ctx.db
         .query("todos")
@@ -54,7 +68,7 @@ export const getInCompleteTodosByProjectId = query({
     projectId: v.id("projects"),
   },
   handler: async (ctx, { projectId }) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (userId) {
       return await ctx.db
         .query("todos")
@@ -72,7 +86,7 @@ export const getTodosTotalByProjectId = query({
     projectId: v.id("projects"),
   },
   handler: async (ctx, { projectId }) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (userId) {
       const todos = await ctx.db
         .query("todos")
@@ -90,7 +104,7 @@ export const getTodosTotalByProjectId = query({
 export const todayTodos = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
 
     if (userId) {
       const todayStart = getStartOfDay();
@@ -113,7 +127,7 @@ export const todayTodos = query({
 export const overdueTodos = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
 
     if (userId) {
       const todayStart = new Date();
@@ -132,9 +146,14 @@ export const overdueTodos = query({
 export const completedTodos = query({
   args: {},
   handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return [];
+    }
     return (
       (await ctx.db
         .query("todos")
+        .filter((q) => q.eq(q.field("userId"), userId))
         .filter((q) => q.eq(q.field("isCompleted"), true))
         .collect()) || []
     );
@@ -144,9 +163,14 @@ export const completedTodos = query({
 export const inCompleteTodos = query({
   args: {},
   handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return [];
+    }
     return (
       (await ctx.db
         .query("todos")
+        .filter((q) => q.eq(q.field("userId"), userId))
         .filter((q) => q.eq(q.field("isCompleted"), false))
         .collect()) || []
     );
@@ -156,8 +180,13 @@ export const inCompleteTodos = query({
 export const totalTodos = query({
   args: {},
   handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return 0;
+    }
     const todos = await ctx.db
       .query("todos")
+      .filter((q) => q.eq(q.field("userId"), userId))
       .filter((q) => q.eq(q.field("isCompleted"), true))
       .collect();
 
@@ -168,16 +197,32 @@ export const totalTodos = query({
 export const checkATodo = mutation({
   args: { taskId: v.id("todos") },
   handler: async (ctx, { taskId }) => {
-    const newTaskId = await ctx.db.patch(taskId, { isCompleted: true });
-    return newTaskId;
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return null;
+    }
+    const todo = await getOwnedTodo(ctx, taskId, userId);
+    if (!todo) {
+      return null;
+    }
+    await ctx.db.patch(taskId, { isCompleted: true });
+    return taskId;
   },
 });
 
 export const unCheckATodo = mutation({
   args: { taskId: v.id("todos") },
   handler: async (ctx, { taskId }) => {
-    const newTaskId = await ctx.db.patch(taskId, { isCompleted: false });
-    return newTaskId;
+    const userId = await getAuthUserId(ctx);
+    if (!userId) {
+      return null;
+    }
+    const todo = await getOwnedTodo(ctx, taskId, userId);
+    if (!todo) {
+      return null;
+    }
+    await ctx.db.patch(taskId, { isCompleted: false });
+    return taskId;
   },
 });
 
@@ -196,23 +241,29 @@ export const createATodo = mutation({
     { taskName, description, priority, dueDate, projectId, labelId, embedding },
   ) => {
     try {
-      const userId = await handleUserId(ctx);
-      if (userId) {
-        const newTaskId = await ctx.db.insert("todos", {
-          userId,
-          taskName,
-          description,
-          priority,
-          dueDate,
-          projectId,
-          labelId,
-          isCompleted: false,
-          embedding,
-        });
-        return newTaskId;
+      const userId = await getAuthUserId(ctx);
+      if (!userId) {
+        return null;
       }
-
-      return null;
+      const [project, label] = await Promise.all([
+        getReadableProject(ctx, projectId, userId),
+        getReadableLabel(ctx, labelId, userId),
+      ]);
+      if (!project || !label) {
+        return null;
+      }
+      const newTaskId = await ctx.db.insert("todos", {
+        userId,
+        taskName,
+        description,
+        priority,
+        dueDate,
+        projectId,
+        labelId,
+        isCompleted: false,
+        embedding,
+      });
+      return newTaskId;
     } catch (err) {
       console.log("Error occurred during createATodo mutation", err);
 
@@ -236,20 +287,30 @@ export const updateTodo = mutation({
     { taskId, taskName, description, priority, dueDate, projectId, labelId },
   ) => {
     try {
-      const userId = await handleUserId(ctx);
-      if (userId) {
-        const newTaskId = await ctx.db.patch(taskId, {
-          taskName,
-          description,
-          priority,
-          dueDate,
-          projectId,
-          labelId,
-        });
-        return newTaskId;
+      const userId = await getAuthUserId(ctx);
+      if (!userId) {
+        return null;
       }
-
-      return null;
+      const todo = await getOwnedTodo(ctx, taskId, userId);
+      if (!todo) {
+        return null;
+      }
+      const [project, label] = await Promise.all([
+        getReadableProject(ctx, projectId, userId),
+        getReadableLabel(ctx, labelId, userId),
+      ]);
+      if (!project || !label) {
+        return null;
+      }
+      await ctx.db.patch(taskId, {
+        taskName,
+        description,
+        priority,
+        dueDate,
+        projectId,
+        labelId,
+      });
+      return taskId;
     } catch (err) {
       console.log("Error occurred during updateTodo mutation", err);
 
@@ -271,7 +332,7 @@ export const createTodoAndEmbeddings = action({
     ctx,
     { taskName, description, priority, dueDate, projectId, labelId },
   ) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     // Embeddings are only logged for signed-in users; the mutation below
     // ignores anonymous calls anyway.
     const embedding = userId
@@ -292,7 +353,7 @@ export const createTodoAndEmbeddings = action({
 export const groupTodosByDate = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
 
     if (userId) {
       const todos = await ctx.db
@@ -321,7 +382,7 @@ export const getTodosByIds = query({
     ids: v.array(v.id("todos")),
   },
   handler: async (ctx, { ids }) => {
-    const userId = await handleUserId(ctx);
+    const userId = await getAuthUserId(ctx);
     if (!userId) {
       return [];
     }
@@ -340,15 +401,18 @@ export const deleteATodo = mutation({
   },
   handler: async (ctx, { taskId }) => {
     try {
-      const userId = await handleUserId(ctx);
-      if (userId) {
-        await ctx.db.delete(taskId);
-        // db.delete resolves to undefined (null over the wire), so return
-        // the id to let callers tell success from failure.
-        return taskId;
+      const userId = await getAuthUserId(ctx);
+      if (!userId) {
+        return null;
       }
-
-      return null;
+      const todo = await getOwnedTodo(ctx, taskId, userId);
+      if (!todo) {
+        return null;
+      }
+      await ctx.db.delete(taskId);
+      // db.delete resolves to undefined (null over the wire), so return
+      // the id to let callers tell success from failure.
+      return taskId;
     } catch (err) {
       console.log("Error occurred during deleteATodo mutation", err);
 
