@@ -63,7 +63,8 @@ const Task = ({
   return (
     <div
       key={data._id}
-      className="flex flex-col items-start space-x-2 border-b-2 p-2 border-gray-100 animate-in fade-in"
+      id={`task-${data._id}`}
+      className="flex flex-col items-start space-x-2 border-b-2 p-2 border-gray-100 animate-in fade-in scroll-mt-24 rounded-md target:bg-brand-accent/10 target:ring-2 target:ring-brand-accent"
     >
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <div className="flex gap-2 items-center justify-end w-full">

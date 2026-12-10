@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { auth } from "@/auth";
+import AssistantLauncher from "@/components/assistant/AssistantLauncher";
 import { Provider } from "@/components/providers/Provider";
 
 export const metadata: Metadata = {
@@ -20,7 +21,10 @@ export default async function LoggedInLayout({
 
   return (
     <div className="flex flex-col min-h-screen">
-      <Provider session={session}>{children}</Provider>
+      <Provider session={session}>
+        {children}
+        <AssistantLauncher />
+      </Provider>
     </div>
   );
 }
