@@ -1,27 +1,32 @@
 import Link from "next/link";
 
+import Logo from "@/components/brand/Logo";
+
 export default function Footer() {
   return (
-    <footer className="flex flex-col gap-2 sm:flex-row py-6 w-full shrink-0 items-center px-4 md:px-6 border-t">
-      <p className="text-xs text-gray-500 dark:text-gray-400">
-        © {new Date().getFullYear()} AIssist Inc. All rights reserved.
-      </p>
-      <nav className="sm:ml-auto flex gap-4 sm:gap-6">
-        <Link
-          className="text-xs hover:underline underline-offset-4"
-          href="/legal/terms"
-          target="_blank"
-        >
-          Terms of Service
-        </Link>
-        <Link
-          className="text-xs hover:underline underline-offset-4"
-          href="/legal/privacy"
-          target="_blank"
-        >
-          Privacy
-        </Link>
-      </nav>
+    <footer className="border-t border-brand-ink/10 bg-brand-cream">
+      <div className="container flex flex-col items-center gap-4 px-4 py-8 sm:flex-row sm:justify-between md:px-6">
+        <div className="flex flex-col items-center gap-2 sm:items-start">
+          <Logo />
+          <p className="text-xs text-brand-muted">
+            © {new Date().getFullYear()} AIssist. All rights reserved.
+          </p>
+        </div>
+        <nav className="flex gap-6">
+          <Link
+            className="text-xs text-brand-muted underline-offset-4 hover:text-brand-ink hover:underline"
+            href="/terms"
+          >
+            Terms of Service
+          </Link>
+          <Link
+            className="text-xs text-brand-muted underline-offset-4 hover:text-brand-ink hover:underline"
+            href="/privacy"
+          >
+            Privacy
+          </Link>
+        </nav>
+      </div>
     </footer>
   );
 }

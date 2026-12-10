@@ -1,78 +1,62 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { CheckCircle2, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import Logo from "@/components/brand/Logo";
+
+const navItems = [
+  { id: "features", label: "Features" },
+  { id: "how-it-works", label: "How it works" },
+];
 
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const scrollToSection = (id: string) => {
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: "smooth" });
-    }
+    setIsMenuOpen(false);
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
   };
 
   return (
     <>
-      <header className="px-4 lg:px-6 h-14 flex items-center">
-        <Link className="flex items-center justify-center" href="/">
-          <CheckCircle2 className="h-6 w-6 text-primary" />
-          <span className="ml-2 text-2xl font-bold">AIssist</span>
+      <header className="sticky top-0 z-40 flex h-16 items-center border-b border-brand-ink/10 bg-brand-cream/95 px-4 backdrop-blur lg:px-6">
+        <Link href="/" className="flex items-center">
+          <Logo />
         </Link>
-        <nav className="ml-auto flex gap-4 sm:gap-6">
-          <Button
-            variant="ghost"
-            className="hidden hover:text-primary hover:bg-transparent md:flex"
-            onClick={() => scrollToSection("features")}
-          >
-            Features
-          </Button>
-          <Button
-            variant="ghost"
-            className="hidden hover:text-primary hover:bg-transparent md:flex"
-            onClick={() => scrollToSection("pricing")}
-          >
-            Pricing
-          </Button>
-          <Button
-            variant="ghost"
-            className="hidden hover:text-primary hover:bg-transparent md:flex"
-            onClick={() => scrollToSection("about")}
-          >
-            About
-          </Button>
-          <Button
-            variant="ghost"
-            className="hidden hover:text-primary hover:bg-transparent md:flex"
-            onClick={() => scrollToSection("contact")}
-          >
-            Contact
-          </Button>
-          <Link
-            className="hidden md:flex items-center justify-center"
-            href="auth/signup"
-          >
+        <nav className="ml-auto flex items-center gap-1 sm:gap-2">
+          {navItems.map(({ id, label }) => (
+            <Button
+              key={id}
+              variant="ghost"
+              className="hidden text-brand-ink hover:bg-brand-ink/5 hover:text-brand-ink md:flex"
+              onClick={() => scrollToSection(id)}
+            >
+              {label}
+            </Button>
+          ))}
+          <Link href="/auth/login" className="hidden md:flex">
             <Button
               variant="ghost"
-              className="hover:text-primary hover:bg-transparent"
+              className="text-brand-ink hover:bg-brand-ink/5 hover:text-brand-ink"
             >
-              Sign Up
+              Sign in
             </Button>
           </Link>
-          <Link
-            className="hidden md:flex items-center justify-center"
-            href="auth/login"
-          >
-            <Button className="hover:bg-primary/70"> Sign In</Button>
+          <Link href="/auth/signup" className="hidden md:flex">
+            <Button className="bg-brand-ink text-brand-cream hover:bg-brand-ink/90">
+              Get started
+            </Button>
           </Link>
           <Button
             variant="outline"
             size="icon"
-            className="md:hidden"
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
+            className="border-brand-ink/15 md:hidden"
+            aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={isMenuOpen}
+            onClick={() => setIsMenuOpen((open) => !open)}
           >
             {isMenuOpen ? (
               <X className="h-4 w-4" />
@@ -83,36 +67,30 @@ export default function Header() {
         </nav>
       </header>
       {isMenuOpen && (
-        <div className="md:hidden">
-          <nav className="flex flex-col items-center gap-4 p-4 bg-background shadow-lg">
-            <Button variant="ghost" onClick={() => scrollToSection("features")}>
-              Features
-            </Button>
-            <Button variant="ghost" onClick={() => scrollToSection("pricing")}>
-              Pricing
-            </Button>
-            <Button variant="ghost" onClick={() => scrollToSection("about")}>
-              About
-            </Button>
-            <Button variant="ghost" onClick={() => scrollToSection("contact")}>
-              Contact
-            </Button>
-            <Link
-              className="flex items-center justify-center"
-              href="auth/signup"
-            >
+        <div className="border-b border-brand-ink/10 bg-brand-cream md:hidden">
+          <nav className="flex flex-col items-stretch gap-1 p-4">
+            {navItems.map(({ id, label }) => (
+              <Button
+                key={id}
+                variant="ghost"
+                className="justify-start text-brand-ink hover:bg-brand-ink/5"
+                onClick={() => scrollToSection(id)}
+              >
+                {label}
+              </Button>
+            ))}
+            <Link href="/auth/login" onClick={() => setIsMenuOpen(false)}>
               <Button
                 variant="ghost"
-                className="bg-secondary text-secondary-foreground"
+                className="w-full justify-start text-brand-ink hover:bg-brand-ink/5"
               >
-                Sign Up
+                Sign in
               </Button>
             </Link>
-            <Link
-              className="flex items-center justify-center"
-              href="auth/login"
-            >
-              <Button> Sign In</Button>
+            <Link href="/auth/signup" onClick={() => setIsMenuOpen(false)}>
+              <Button className="w-full bg-brand-ink text-brand-cream hover:bg-brand-ink/90">
+                Get started
+              </Button>
             </Link>
           </nav>
         </div>
