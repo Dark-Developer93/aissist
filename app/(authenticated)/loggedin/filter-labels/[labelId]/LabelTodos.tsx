@@ -11,6 +11,7 @@ import CompletedTodos from "@/components/todos/CompletedTodos";
 import DeleteLabel from "@/components/labels/DeleteLabel";
 import RenameLabel from "@/components/labels/RenameLabel";
 import { PageHeader } from "@/components/ui/page-header";
+import { buildNestedPageCrumbs } from "@/lib/navigation/taskOrigin";
 
 export default function LabelTodos({ labelId }: { labelId: Id<"labels"> }) {
   const inCompleteTodosByLabel = useQuery(
@@ -51,6 +52,13 @@ export default function LabelTodos({ labelId }: { labelId: Id<"labels"> }) {
   return (
     <div className="space-y-4">
       <PageHeader
+        breadcrumbs={buildNestedPageCrumbs({
+          parent: {
+            label: "Filters & Labels",
+            href: "/loggedin/filter-labels",
+          },
+          current: label.name,
+        })}
         eyebrow="Label"
         title={label.name}
         actions={

@@ -11,6 +11,7 @@ import CompletedTodos from "@/components/todos/CompletedTodos";
 import SuggestMissingTasks from "@/components/add-tasks/SuggestMissingTasks";
 import DeleteProject from "@/components/projects/DeleteProject";
 import { PageHeader } from "@/components/ui/page-header";
+import { buildNestedPageCrumbs } from "@/lib/navigation/taskOrigin";
 
 export default function ProjectTodos({
   projectId,
@@ -46,6 +47,10 @@ export default function ProjectTodos({
   return (
     <div className="space-y-4">
       <PageHeader
+        breadcrumbs={buildNestedPageCrumbs({
+          parent: { label: "Projects", href: "/loggedin/projects" },
+          current: project?.name ?? "Project",
+        })}
         eyebrow="Project"
         title={project?.name ?? "Project"}
         actions={

@@ -1,13 +1,22 @@
 "use client";
 
 import { Dispatch, SetStateAction, useEffect, useRef, useState } from "react";
-import { CalendarIcon, Inbox, List, Sparkles, Tag, Text } from "lucide-react";
+import {
+  CalendarIcon,
+  Inbox,
+  List,
+  Sparkles,
+  Tag,
+  Text,
+  X,
+} from "lucide-react";
 import { useAction, useQuery } from "convex/react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { Button } from "@/components/ui/button";
+import { DialogClose } from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -18,7 +27,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
-import { CardFooter } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import {
   Popover,
@@ -455,28 +463,47 @@ export default function AddTaskInline({
     setMetaSuggestion(null);
   };
 
+  const isDialog = variant === "dialog";
+  // Dialog sits on one paper surface — keep field chrome on that same fill so
+  // cream/white nesting and a mismatched footer strip never appear.
+  const fieldChrome = isDialog
+    ? "border-brand-ink/15 bg-brand-paper hover:bg-brand-ink/5"
+    : "border-brand-ink/15 bg-brand-cream/40 hover:bg-brand-ink/5";
+
   return (
-    <div>
+    <div className={cn(isDialog && "min-w-0")}>
       <Form {...form}>
         <form
           onSubmit={form.handleSubmit(onSubmit)}
           className={cn(
             "space-y-3 rounded-xl border border-brand-ink/10 bg-brand-paper p-3 shadow-soft",
-            variant === "dialog" && "border-0 p-0 shadow-none",
+            isDialog && "rounded-none border-0 bg-transparent p-0 shadow-none",
           )}
         >
           <FormField
             control={form.control}
             name="taskName"
             render={({ field }) => (
-              <FormItem>
+              <FormItem className="space-y-1.5">
                 <FormControl>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    className={cn(
+                      "flex min-w-0 items-center gap-2",
+                      isDialog ? "flex-nowrap" : "flex-wrap",
+                    )}
+                  >
                     <Input
                       id="taskName"
                       type="text"
-                      placeholder='Task name, or "call Sam tomorrow 3pm p1 #work"'
-                      className="min-w-0 flex-1 border-0 bg-transparent font-display text-base font-semibold text-brand-ink shadow-none focus-visible:ring-0 md:text-lg"
+                      placeholder={
+                        isDialog
+                          ? "Task name or natural language…"
+                          : 'Task name, or "call Sam tomorrow 3pm p1 #work"'
+                      }
+                      className={cn(
+                        "min-w-0 flex-1 border-0 bg-transparent font-display text-base font-semibold text-brand-ink shadow-none ring-offset-0 placeholder:text-brand-muted focus-visible:ring-0 focus-visible:ring-offset-0 md:text-lg",
+                        isDialog && "h-9 px-0",
+                      )}
                       {...field}
                       ref={(element) => {
                         field.ref(element);
@@ -492,7 +519,12 @@ export default function AddTaskInline({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="shrink-0 gap-1.5 border-brand-ink/15 bg-brand-cream/60 text-brand-ink hover:bg-brand-accent/20"
+                        className={cn(
+                          "h-8 shrink-0 gap-1.5 px-2.5 text-brand-ink sm:px-3",
+                          isDialog
+                            ? "border-brand-ink/15 bg-brand-paper hover:bg-brand-accent/20"
+                            : "border-brand-ink/15 bg-brand-cream/60 hover:bg-brand-accent/20",
+                        )}
                         title="Parse natural language into date, time, priority, project, and label"
                         aria-label="Smart add — parse natural language"
                         disabled={parsing || !preferences.autoSuggestOnNewTasks}
@@ -508,6 +540,15 @@ export default function AddTaskInline({
                         Smart add
                       </Button>
                     )}
+                    {isDialog ? (
+                      <DialogClose
+                        type="button"
+                        aria-label="Close"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-brand-muted transition-colors hover:bg-brand-ink/5 hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand-paper"
+                      >
+                        <X className="h-4 w-4" aria-hidden />
+                      </DialogClose>
+                    ) : null}
                   </div>
                 </FormControl>
                 <FormMessage />
@@ -566,7 +607,12 @@ export default function AddTaskInline({
                     <Textarea
                       id="description"
                       placeholder="Description"
-                      className="resize-none border-brand-ink/10 bg-brand-cream/40"
+                      className={cn(
+                        "resize-none border-brand-ink/10",
+                        isDialog
+                          ? "bg-brand-paper focus-visible:ring-brand-accent"
+                          : "bg-brand-cream/40",
+                      )}
                       {...field}
                     />
                   </div>
@@ -586,7 +632,8 @@ export default function AddTaskInline({
                         <Button
                           variant="outline"
                           className={cn(
-                            "flex gap-2 border-brand-ink/15 bg-brand-cream/40 pl-3 font-normal hover:bg-brand-ink/5",
+                            "flex gap-2 pl-3 font-normal",
+                            fieldChrome,
                             !field.value && "text-brand-muted",
                           )}
                         >
@@ -630,7 +677,7 @@ export default function AddTaskInline({
                     }
                   >
                     <FormControl>
-                      <SelectTrigger className="gap-2 border-brand-ink/15 bg-brand-cream/40">
+                      <SelectTrigger className={cn("gap-2", fieldChrome)}>
                         <List className="h-4 w-4 text-brand-accentDark" />
                         <SelectValue placeholder="Select a Priority" />
                       </SelectTrigger>
@@ -655,7 +702,7 @@ export default function AddTaskInline({
                 <FormItem>
                   <Select onValueChange={field.onChange} value={field.value}>
                     <FormControl>
-                      <SelectTrigger className="gap-2 border-brand-ink/15 bg-brand-cream/40">
+                      <SelectTrigger className={cn("gap-2", fieldChrome)}>
                         <Tag className="h-4 w-4 text-brand-accentDark" />
                         <SelectValue placeholder="Select a Label" />
                       </SelectTrigger>
@@ -674,7 +721,14 @@ export default function AddTaskInline({
               )}
             />
           </div>
-          <CardFooter className="flex-col gap-2 border-t border-brand-ink/10 p-0 pt-3 lg:flex-row lg:justify-between">
+          <div
+            className={cn(
+              "flex flex-col gap-2 border-t border-brand-ink/10 pt-3 lg:flex-row lg:items-center lg:justify-between",
+              // CardFooter defaults add padding/bg; keep the dialog footer on the
+              // same paper fill as the rest of the single surface.
+              !isDialog && "rounded-b-xl",
+            )}
+          >
             <div className="w-full lg:w-1/3">
               <FormField
                 control={form.control}
@@ -683,7 +737,7 @@ export default function AddTaskInline({
                   <FormItem>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger className="border-brand-ink/15 bg-brand-cream/40">
+                        <SelectTrigger className={cn(fieldChrome)}>
                           <Inbox className="h-4 w-4 text-brand-accentDark" />
                           <SelectValue placeholder="Select a Project" />
                         </SelectTrigger>
@@ -704,7 +758,12 @@ export default function AddTaskInline({
             </div>
             <div className="flex gap-2 self-end">
               <Button
-                className="border-brand-ink/15 bg-brand-cream/60 px-5 text-brand-ink hover:bg-brand-ink/5"
+                className={cn(
+                  "px-5 text-brand-ink",
+                  isDialog
+                    ? "border-brand-ink/15 bg-brand-paper hover:bg-brand-ink/5"
+                    : "border-brand-ink/15 bg-brand-cream/60 hover:bg-brand-ink/5",
+                )}
                 variant="outline"
                 type="button"
                 onClick={() => setShowAddTask(false)}
@@ -719,7 +778,7 @@ export default function AddTaskInline({
                 {parsing ? "Smart add…" : "Add task"}
               </Button>
             </div>
-          </CardFooter>
+          </div>
         </form>
       </Form>
     </div>

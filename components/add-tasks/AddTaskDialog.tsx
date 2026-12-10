@@ -1,24 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import {
   Calendar as CalendarIcon,
   Flag,
   Hash,
   Tag,
   Trash2,
+  X,
 } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { Doc, Id } from "@/convex/_generated/dataModel";
 import {
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -30,6 +33,11 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useToast } from "@/hooks/use-toast";
 import Task from "@/components/todos/Task";
+import AppBreadcrumb from "@/components/nav/AppBreadcrumb";
+import {
+  buildTaskDetailCrumbs,
+  getTaskDialogOrigin,
+} from "@/lib/navigation/taskOrigin";
 import {
   combineLocalDateAndTime,
   formatDueDateTime,
@@ -38,12 +46,85 @@ import {
   priorityMap,
   toTimeInputValue,
 } from "@/utils";
+import { cn } from "@/lib/utils";
 import AddTaskWrapper from "./AddTaskWrapper";
 import SuggestMissingTasks from "./SuggestMissingTasks";
+import SubTaskDetailsDialog from "./SubTaskDetailsDialog";
 import ConfirmationDialog from "../confirmation-dialog/ConfirmationDialog";
 
+type EditField =
+  | "taskName"
+  | "description"
+  | "priority"
+  | "dueDate"
+  | "project"
+  | "label";
+
+const emptyEditing: Record<EditField, boolean> = {
+  taskName: false,
+  description: false,
+  priority: false,
+  dueDate: false,
+  project: false,
+  label: false,
+};
+
+function MetaRow({
+  icon: Icon,
+  label,
+  display,
+  displayClassName,
+  editing,
+  onEdit,
+  children,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+  display: string;
+  displayClassName?: string;
+  editing: boolean;
+  onEdit: () => void;
+  children: ReactNode;
+}) {
+  if (editing) {
+    return (
+      <div className="space-y-2 rounded-xl border border-brand-ink/10 bg-brand-paper p-2.5">
+        <div className="flex items-center gap-2 px-0.5 text-xs font-medium text-brand-muted">
+          <Icon className="h-3.5 w-3.5 text-brand-accentDark" aria-hidden />
+          {label}
+        </div>
+        {children}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onEdit}
+      className="flex w-full items-center gap-2 rounded-xl border border-transparent px-2.5 py-2 text-left transition-colors hover:border-brand-ink/10 hover:bg-brand-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
+    >
+      <Icon className="h-4 w-4 shrink-0 text-brand-accentDark" aria-hidden />
+      <span className="w-16 shrink-0 text-xs text-brand-muted">{label}</span>
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate text-sm text-brand-ink",
+          displayClassName,
+        )}
+      >
+        {display}
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Task details dialog opened from a task row. Single warm paper surface with
+ * a compact metadata column and a clear Delete / Save footer.
+ */
 const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
   const { projectId, labelId, _id, taskName, description } = data;
+  const pathname = usePathname() || "/loggedin";
 
   const { toast } = useToast();
   const project = useQuery(api.queries.projects.getProjectByProjectId, {
@@ -70,36 +151,28 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
   const deleteASubTodoMutation = useMutation(
     api.queries.subTodos.deleteASubTodo,
   );
-  // const updateSubTodoMutation = useMutation(api.queries.subTodos.updateSubTodo);
 
-  const [isEditing, setIsEditing] = useState({
-    taskName: false,
-    description: false,
-    priority: false,
-    dueDate: false,
-    project: false,
-    label: false,
-  });
+  const [isEditing, setIsEditing] = useState(emptyEditing);
   const [editedData, setEditedData] = useState(data);
   const [loadingTasks, setLoadingTasks] = useState<Record<string, boolean>>({});
-  const toggleEdit = (field: keyof typeof isEditing) => {
+
+  useEffect(() => {
+    setEditedData(data);
+  }, [data]);
+
+  const toggleEdit = (field: EditField) => {
     setIsEditing((prev) => ({ ...prev, [field]: !prev[field] }));
   };
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as HTMLElement;
       if (
         !target.closest(".edit-area") &&
-        !target.closest('[role="listbox"]')
+        !target.closest('[role="listbox"]') &&
+        !target.closest("[data-radix-popper-content-wrapper]")
       ) {
-        setIsEditing({
-          taskName: false,
-          description: false,
-          priority: false,
-          dueDate: false,
-          project: false,
-          label: false,
-        });
+        setIsEditing(emptyEditing);
       }
     };
 
@@ -136,14 +209,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
       projectId: editedData.projectId,
       labelId: editedData.labelId,
     });
-    setIsEditing({
-      taskName: false,
-      description: false,
-      priority: false,
-      dueDate: false,
-      project: false,
-      label: false,
-    });
+    setIsEditing(emptyEditing);
     toast({
       title: "Task updated",
       duration: 3000,
@@ -175,65 +241,114 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
     });
   };
 
+  const projectName =
+    projects.find((option) => option._id === editedData.projectId)?.name ||
+    project?.name ||
+    "Inbox";
+  const labelName =
+    labels.find((option) => option._id === editedData.labelId)?.name ||
+    label?.name ||
+    "No label";
+
+  const origin = getTaskDialogOrigin(pathname, {
+    projectName: project?.name,
+    labelName: label?.name,
+  });
+  const detailCrumbs = buildTaskDetailCrumbs({
+    origin,
+    project: {
+      id: editedData.projectId,
+      name: projectName,
+    },
+  });
+
   return (
-    <DialogContent className="max-w-4xl h-lvh lg:h-4/6 flex flex-col md:flex-row lg:justify-between text-right overflow-y-auto">
-      <DialogHeader className="flex flex-col gap-2 w-full md:w-2/3 flex-grow overflow-y-auto">
-        <DialogTitle className="edit-area">
-          {isEditing.taskName ? (
-            <Input
-              value={editedData.taskName}
-              onChange={(e) =>
-                setEditedData({ ...editedData, taskName: e.target.value })
-              }
-              onBlur={() => toggleEdit("taskName")}
-            />
-          ) : (
-            <button
-              type="button"
-              className="w-full text-left capitalize hover:text-brand-accentDark"
-              onClick={() => toggleEdit("taskName")}
-            >
-              {editedData.taskName}
-            </button>
-          )}
-        </DialogTitle>
-        <DialogDescription asChild>
-          <div className="edit-area overflow-y-auto">
+    <DialogContent
+      hideCloseButton
+      className="flex max-h-[min(90vh,40rem)] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden border-brand-ink/10 bg-brand-paper p-0 text-brand-ink shadow-lift sm:max-w-3xl"
+    >
+      <DialogHeader className="edit-area shrink-0 space-y-0 border-b border-brand-ink/10 px-4 py-3 text-left sm:px-5">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1 space-y-2">
+            <AppBreadcrumb crumbs={detailCrumbs} inDialog />
+            <DialogTitle className="font-display text-lg font-semibold leading-snug tracking-tight text-brand-ink">
+              {isEditing.taskName ? (
+                <Input
+                  autoFocus
+                  value={editedData.taskName}
+                  onChange={(event) =>
+                    setEditedData({
+                      ...editedData,
+                      taskName: event.target.value,
+                    })
+                  }
+                  onBlur={() => toggleEdit("taskName")}
+                  className="h-9 border-brand-ink/15 bg-brand-paper font-display text-lg font-semibold text-brand-ink"
+                />
+              ) : (
+                <button
+                  type="button"
+                  className="w-full rounded-md text-left hover:text-brand-accentDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
+                  onClick={() => toggleEdit("taskName")}
+                >
+                  {editedData.taskName}
+                </button>
+              )}
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              Edit task details, metadata, and sub-tasks.
+            </DialogDescription>
+          </div>
+          <DialogClose
+            type="button"
+            aria-label="Close"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-brand-muted transition-colors hover:bg-brand-ink/5 hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand-paper"
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </DialogClose>
+        </div>
+      </DialogHeader>
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5">
+          <div className="edit-area">
             {isEditing.description ? (
-              <Input
+              <Textarea
+                autoFocus
                 value={editedData.description || ""}
-                onChange={(e) =>
-                  setEditedData({ ...editedData, description: e.target.value })
+                onChange={(event) =>
+                  setEditedData({
+                    ...editedData,
+                    description: event.target.value,
+                  })
                 }
                 onBlur={() => toggleEdit("description")}
+                className="min-h-[4.5rem] resize-none border-brand-ink/10 bg-brand-cream/40 text-sm text-brand-ink"
+                placeholder="Add a description"
               />
             ) : (
               <button
                 type="button"
-                className="my-2 block w-full text-left capitalize hover:text-brand-accentDark"
+                className="block w-full rounded-lg px-1 py-1 text-left text-sm leading-relaxed text-brand-muted hover:bg-brand-ink/5 hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
                 onClick={() => toggleEdit("description")}
               >
                 {editedData.description || "Add a description"}
               </button>
             )}
-            <div className="flex items-center gap-1 mt-12 border-b-2 border-gray-100 pb-2 flex-wrap sm:justify-between lg:gap-0 ">
-              <div className="flex gap-1">
-                {/* <ChevronDown className="w-5 h-5 text-brand-accentDark" /> */}
-                <p className="font-bold flex text-sm text-gray-900">
-                  Sub-tasks
-                </p>
-              </div>
-              <div>
-                <SuggestMissingTasks
-                  projectId={projectId}
-                  taskName={taskName}
-                  description={description}
-                  parentId={_id}
-                  isSubTask
-                />
-              </div>
+          </div>
+
+          <section className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-eyebrow">Sub-tasks</p>
+              <SuggestMissingTasks
+                projectId={projectId}
+                taskName={taskName}
+                description={description}
+                parentId={_id}
+                isSubTask
+              />
             </div>
-            <div className="pl-4 overflow-y-auto">
+            <div className="space-y-1">
               {inCompletedSubtodosByProject.map((task: Doc<"subTodos">) => (
                 <Task
                   key={task._id}
@@ -242,11 +357,12 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                   handleOnChange={() => handleSubTaskChange(task)}
                   isLoading={loadingTasks[task._id]}
                   onConfirm={() => handleSubTaskDelete(task._id)}
+                  details={
+                    <SubTaskDetailsDialog subtask={task} parent={data} />
+                  }
                 />
               ))}
-              <div className="pb-4">
-                <AddTaskWrapper parentTask={data} />
-              </div>
+              <AddTaskWrapper parentTask={data} />
               {completedSubtodosByProject.map((task: Doc<"subTodos">) => (
                 <Task
                   key={task._id}
@@ -255,16 +371,23 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                   handleOnChange={() => handleSubTaskChange(task)}
                   isLoading={loadingTasks[task._id]}
                   onConfirm={() => handleSubTaskDelete(task._id)}
+                  details={
+                    <SubTaskDetailsDialog subtask={task} parent={data} />
+                  }
                 />
               ))}
             </div>
-          </div>
-        </DialogDescription>
-      </DialogHeader>
-      <div className="flex flex-col gap-2 bg-gray-100 lg:w-2/3 overflow-y-auto">
-        <div className="grid gap-2 p-4 border-b-2 w-full edit-area">
-          <Label className="flex items-start">Project</Label>
-          {isEditing.project ? (
+          </section>
+        </div>
+
+        <aside className="edit-area shrink-0 space-y-1 border-t border-brand-ink/10 bg-brand-cream/55 p-3 md:w-64 md:border-l md:border-t-0 lg:w-72">
+          <MetaRow
+            icon={Hash}
+            label="Project"
+            editing={isEditing.project}
+            onEdit={() => toggleEdit("project")}
+            display={projectName}
+          >
             <Select
               value={editedData.projectId}
               onValueChange={(value) =>
@@ -274,7 +397,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                 })
               }
             >
-              <SelectTrigger>
+              <SelectTrigger className="h-8 border-brand-ink/15 bg-brand-paper">
                 <SelectValue placeholder="Select a project" />
               </SelectTrigger>
               <SelectContent>
@@ -285,21 +408,17 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                 ))}
               </SelectContent>
             </Select>
-          ) : (
-            <button
-              type="button"
-              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-brand-accentDark"
-              onClick={() => toggleEdit("project")}
-            >
-              <Hash className="w-4 h-4 text-brand-accentDark capitalize" />
-              <p className="text-sm">{project?.name}</p>
-            </button>
-          )}
-        </div>
-        <div className="grid w-full gap-2 border-b border-brand-ink/10 p-4 edit-area">
-          <Label className="flex items-start text-brand-ink">Due date</Label>
-          {isEditing.dueDate ? (
-            <div className="space-y-3">
+          </MetaRow>
+
+          <MetaRow
+            icon={CalendarIcon}
+            label="Due date"
+            editing={isEditing.dueDate}
+            onEdit={() => toggleEdit("dueDate")}
+            display={formatDueDateTime(editedData.dueDate)}
+            displayClassName="font-mono"
+          >
+            <div className="space-y-2">
               <Calendar
                 mode="single"
                 selected={new Date(editedData.dueDate)}
@@ -320,14 +439,14 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                 }}
                 className="rounded-xl border border-brand-ink/10 bg-brand-paper shadow-soft"
               />
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-ink/10 bg-brand-cream/60 p-2.5">
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-ink/10 bg-brand-paper p-2">
                 <span className="font-mono text-[11px] uppercase tracking-wide text-brand-muted">
                   Time
                 </span>
                 <Input
                   type="time"
                   aria-label="Due time"
-                  className="h-9 w-auto border-brand-ink/15 bg-brand-paper font-mono text-sm text-brand-ink focus-visible:ring-brand-accent"
+                  className="h-8 w-auto border-brand-ink/15 bg-brand-cream/40 font-mono text-sm"
                   value={
                     hasLocalTime(editedData.dueDate)
                       ? toTimeInputValue(editedData.dueDate)
@@ -349,7 +468,7 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="text-brand-muted hover:text-brand-ink"
+                    className="h-8 text-brand-muted hover:text-brand-ink"
                     onClick={() =>
                       setEditedData({
                         ...editedData,
@@ -363,35 +482,29 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                     Clear time
                   </Button>
                 ) : (
-                  <span className="text-xs text-brand-muted">
-                    Optional — leave empty for a date-only task
-                  </span>
+                  <span className="text-xs text-brand-muted">Optional</span>
                 )}
               </div>
             </div>
-          ) : (
-            <button
-              type="button"
-              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-brand-accentDark"
-              onClick={() => toggleEdit("dueDate")}
-            >
-              <CalendarIcon className="h-4 w-4 text-brand-accentDark" />
-              <p className="font-mono text-sm text-brand-ink">
-                {formatDueDateTime(editedData.dueDate)}
-              </p>
-            </button>
-          )}
-        </div>
-        <div className="grid gap-2 p-4 border-b-2 w-full edit-area">
-          <Label className="flex items-start">Priority</Label>
-          {isEditing.priority ? (
+          </MetaRow>
+
+          <MetaRow
+            icon={Flag}
+            label="Priority"
+            editing={isEditing.priority}
+            onEdit={() => toggleEdit("priority")}
+            display={getPriorityLabel(editedData.priority)}
+          >
             <Select
               value={editedData.priority?.toString()}
               onValueChange={(value) =>
-                setEditedData({ ...editedData, priority: parseInt(value, 10) })
+                setEditedData({
+                  ...editedData,
+                  priority: parseInt(value, 10),
+                })
               }
             >
-              <SelectTrigger>
+              <SelectTrigger className="h-8 border-brand-ink/15 bg-brand-paper">
                 <SelectValue placeholder="Select priority" />
               </SelectTrigger>
               <SelectContent>
@@ -402,27 +515,25 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                 ))}
               </SelectContent>
             </Select>
-          ) : (
-            <button
-              type="button"
-              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-brand-accentDark"
-              onClick={() => toggleEdit("priority")}
-            >
-              <Flag className="w-4 h-4 text-brand-accentDark capitalize" />
-              <p className="text-sm">{getPriorityLabel(data.priority)}</p>
-            </button>
-          )}
-        </div>
-        <div className="grid gap-2 p-4 border-b-2 w-full edit-area">
-          <Label className="flex items-start">Label</Label>
-          {isEditing.label ? (
+          </MetaRow>
+
+          <MetaRow
+            icon={Tag}
+            label="Label"
+            editing={isEditing.label}
+            onEdit={() => toggleEdit("label")}
+            display={labelName}
+          >
             <Select
               value={editedData.labelId}
               onValueChange={(value) =>
-                setEditedData({ ...editedData, labelId: value as Id<"labels"> })
+                setEditedData({
+                  ...editedData,
+                  labelId: value as Id<"labels">,
+                })
               }
             >
-              <SelectTrigger>
+              <SelectTrigger className="h-8 border-brand-ink/15 bg-brand-paper">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -433,38 +544,36 @@ const AddTaskDialog = ({ data }: { data: Doc<"todos"> }) => {
                 ))}
               </SelectContent>
             </Select>
-          ) : (
-            <button
+          </MetaRow>
+        </aside>
+      </div>
+
+      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-brand-ink/10 bg-brand-paper px-4 py-3 sm:px-5">
+        <ConfirmationDialog
+          triggerButton={
+            <Button
               type="button"
-              className="flex w-full items-center justify-start gap-2 pb-2 text-left hover:text-brand-accentDark"
-              onClick={() => toggleEdit("label")}
+              variant="outline"
+              className="gap-2 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
             >
-              <Tag className="w-4 h-4 text-brand-accentDark capitalize" />
-              <p className="text-sm">{label?.name}</p>
-            </button>
-          )}
-        </div>
-        <div className="flex gap-2 p-4 w-full justify-end">
-          <Button
-            variant="outline"
-            onClick={handleSave}
-            className="hover:text-brand-accentDark"
-          >
-            Save Changes
-          </Button>
-          <ConfirmationDialog
-            triggerButton={
-              <Button type="submit" variant="ghost" className="group">
-                <Trash2 className="w-4 h-4 group-hover:text-red-600 transition-colors" />
-              </Button>
-            }
-            title="Are you absolutely sure?"
-            description="This action cannot be undone. This will permanently delete your task and remove its data from our servers."
-            onConfirm={handleDeleteTodo}
-          />
-        </div>
+              <Trash2 className="h-4 w-4" aria-hidden />
+              Delete
+            </Button>
+          }
+          title="Are you absolutely sure?"
+          description="This action cannot be undone. This will permanently delete your task and remove its data from our servers."
+          onConfirm={handleDeleteTodo}
+        />
+        <Button
+          type="button"
+          onClick={handleSave}
+          className="bg-brand-ink px-5 text-brand-cream hover:bg-brand-ink/90"
+        >
+          Save
+        </Button>
       </div>
     </DialogContent>
   );
 };
+
 export default AddTaskDialog;

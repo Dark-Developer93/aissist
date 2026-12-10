@@ -10,6 +10,7 @@ import {
   getQuickFilter,
   type QuickFilterId,
 } from "@/components/labels/quickFilters";
+import { buildNestedPageCrumbs } from "@/lib/navigation/taskOrigin";
 
 export default function FilterTodos({ filterId }: { filterId: QuickFilterId }) {
   const tzOffsetMinutes = new Date().getTimezoneOffset();
@@ -58,6 +59,13 @@ export default function FilterTodos({ filterId }: { filterId: QuickFilterId }) {
   return (
     <div className="space-y-4">
       <PageHeader
+        breadcrumbs={buildNestedPageCrumbs({
+          parent: {
+            label: "Filters & Labels",
+            href: "/loggedin/filter-labels",
+          },
+          current: filter.title,
+        })}
         eyebrow="Filter"
         title={filter.title}
         description={filter.description}
