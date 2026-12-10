@@ -65,8 +65,8 @@ export default function LandingPage() {
     <>
       <section className="relative overflow-hidden bg-brand-ink">
         <div className="container relative px-4 py-20 md:px-6 md:py-28 lg:py-32">
-          <div className="grid items-center gap-16 lg:grid-cols-2 lg:gap-12">
-            <div className="flex flex-col items-start text-left">
+          <div className="grid grid-cols-1 items-center gap-16 lg:grid-cols-2 lg:gap-12">
+            <div className="flex min-w-0 flex-col items-start text-left">
               <span className="font-mono text-xs uppercase tracking-[0.2em] text-brand-accentLight">
                 AI-powered task manager
               </span>

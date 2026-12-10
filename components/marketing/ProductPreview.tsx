@@ -56,11 +56,11 @@ export function ProductPreview() {
   return (
     <div
       aria-hidden="true"
-      className="relative mx-auto w-full max-w-md select-none"
+      className="relative mx-auto w-full min-w-0 max-w-md select-none"
     >
-      <div className="absolute -bottom-3 -right-3 h-full w-full rounded-2xl border border-brand-cream/15 bg-brand-ink/40" />
+      <div className="absolute -bottom-2 -right-2 h-full w-full rounded-2xl border border-brand-cream/15 bg-brand-ink/40 sm:-bottom-3 sm:-right-3" />
       <div className="relative overflow-hidden rounded-2xl border border-black/5 bg-white shadow-2xl shadow-black/30">
-        <div className="flex items-center justify-between border-b border-black/5 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-black/5 px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-brand-ink">
             <Inbox className="h-4 w-4 text-brand-accentDark" />
             Inbox
@@ -73,7 +73,7 @@ export function ProductPreview() {
 
         <ul className="flex flex-col divide-y divide-black/5">
           {tasks.map((task) => (
-            <li key={task.name} className="flex items-start gap-3 px-5 py-3.5">
+            <li key={task.name} className="flex items-start gap-2.5 px-4 py-3 sm:gap-3 sm:px-5 sm:py-3.5">
               <span
                 className={cn(
                   "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border",
@@ -85,10 +85,10 @@ export function ProductPreview() {
                 {task.done && <Check className="h-3 w-3 text-brand-ink/60" />}
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <span
                     className={cn(
-                      "truncate text-sm text-brand-ink",
+                      "min-w-0 text-sm text-brand-ink [overflow-wrap:anywhere] sm:truncate",
                       task.done && "text-brand-ink/35 line-through",
                     )}
                   >
@@ -106,7 +106,7 @@ export function ProductPreview() {
               </div>
               <span
                 className={cn(
-                  "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                  "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium sm:px-2 sm:text-[11px]",
                   priorityStyles[task.priority],
                 )}
               >
@@ -116,7 +116,7 @@ export function ProductPreview() {
           ))}
         </ul>
 
-        <div className="flex items-center justify-between border-t border-black/5 bg-brand-cream/60 px-5 py-3">
+        <div className="flex items-center justify-between gap-2 border-t border-black/5 bg-brand-cream/60 px-4 py-3 sm:px-5">
           <span className="font-mono text-[11px] text-brand-muted">
             4 open · 1 done
           </span>

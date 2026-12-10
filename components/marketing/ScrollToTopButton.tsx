@@ -23,7 +23,7 @@ export function ScrollToTopButton() {
       variant="outline"
       size="icon"
       aria-label="Scroll back to top"
-      className="fixed bottom-4 right-4 rounded-full shadow-lg"
+      className="fixed bottom-4 right-4 hidden rounded-full shadow-lg sm:inline-flex"
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
     >
       <ArrowUp className="h-4 w-4" />
