@@ -23,9 +23,7 @@ function userLooksAdmin(current: {
 export async function viewerIsAdmin(): Promise<boolean> {
   const current = await getOptionalUser();
   if (!current) return false;
-  return userLooksAdmin(
-    current as { email: string; role?: string | null },
-  );
+  return userLooksAdmin(current as { email: string; role?: string | null });
 }
 
 export async function requireAdmin(): Promise<{ id: string; email: string }> {
