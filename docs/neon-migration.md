@@ -64,9 +64,13 @@ yarn db:migrate
 
 ## Cutover / rollback (outline)
 
-**Cutover (later):** export Convex → run `scripts/migrate-convex-to-neon.ts` → flip Vercel env to Neon + Better Auth → remove Convex env → smoke email/password auth + tasks + AI.
+**Cutover (later):** export Convex → run `scripts/migrate-convex-to-neon.ts` → flip Vercel env to Neon + Better Auth → smoke email/password auth + tasks + AI.
 
 **Rollback:** keep Convex deployment and NextAuth env until cutover is verified; revert the Vercel env pointer to Convex URLs / secrets. Schema on Neon is additive and unused until traffic flips.
+
+### Phase 4 standing rule (env vars)
+
+When removing Convex **code** / the `convex` package: **do not remove Convex env vars.** Keep `CONVEX_DEPLOYMENT`, `NEXT_PUBLIC_CONVEX_URL`, `CONVEX_DEPLOY_KEY`, and any other `CONVEX_*` keys in `.env.example` (mark them unused, kept for possible later use). Keep env validation tolerant of them being set. **Never touch them in Vercel.** Same policy as `GOOGLE_*`.
 
 ## Commands
 
