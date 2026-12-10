@@ -38,7 +38,7 @@ const TodayTodos = () => {
       <PlanMyDay />
       {overdueTodos.length > 0 ? (
         <section className="space-y-2">
-          <h2 className="font-display text-sm font-semibold text-red-700">
+          <h2 className="font-display text-sm font-semibold text-red-700 dark:text-red-300">
             Overdue
           </h2>
           <div className="surface-paper px-3 sm:px-4">

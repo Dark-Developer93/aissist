@@ -34,9 +34,9 @@ function isSubTodo(
 const getPriorityStyles = (priority: number) => {
   switch (priority) {
     case 4:
-      return "bg-red-500/10 text-red-700";
+      return "bg-red-500/10 text-red-700 dark:text-red-300";
     case 3:
-      return "bg-orange-500/10 text-orange-800";
+      return "bg-orange-500/10 text-orange-800 dark:text-orange-300";
     case 2:
       return "bg-brand-ink/5 text-brand-ink";
     case 1:
@@ -121,8 +121,11 @@ const Task = ({
                 )}
                 {isoverdue && (
                   <div className="flex items-center gap-1">
-                    <Calendar className="h-3 w-3 text-red-600" aria-hidden />
-                    <p className="font-mono text-[11px] text-red-700">
+                    <Calendar
+                      className="h-3 w-3 text-red-600 dark:text-red-400"
+                      aria-hidden
+                    />
+                    <p className="font-mono text-[11px] text-red-700 dark:text-red-300">
                       {formatDueDateTime(dueDate)}
                     </p>
                   </div>

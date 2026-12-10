@@ -323,8 +323,8 @@ const CapturePanel = () => {
             className={clsx(
               "flex gap-2 rounded-lg border px-3 py-2 text-xs",
               error.code === "rate_limited"
-                ? "border-amber-300 bg-amber-50 text-amber-900"
-                : "border-red-200 bg-red-50 text-red-800",
+                ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+                : "border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300",
             )}
           >
             <AlertTriangle
@@ -335,7 +335,7 @@ const CapturePanel = () => {
           </div>
         )}
         {phase.name === "done" && (
-          <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+          <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
             <CheckCircle2 aria-hidden className="h-4 w-4" />
             Created {phase.created} task{phase.created === 1 ? "" : "s"}.
           </p>

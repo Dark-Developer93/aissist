@@ -2,56 +2,126 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Brand + shadcn tokens. Light values match the PR #8 redesign hexes.
+ * Dark values invert surfaces/text onto a warm near-black derived from ink,
+ * so existing `brand-*` utilities theme without per-component dark: churn.
+ * Channel form (`R G B`) enables Tailwind opacity modifiers (`bg-brand-ink/10`).
+ */
 @layer base {
   :root {
-    /* Brand-aligned shadcn tokens — same source of truth as brand-* Tailwind colors */
-    --background: 40 55% 96%; /* brand-cream #FAF6EE */
-    --foreground: 30 25% 8%; /* brand-ink #19140F */
-    --card: 0 0% 100%; /* brand-paper */
+    color-scheme: light;
+
+    --brand-ink: 25 20 15; /* #19140F */
+    --brand-cream: 250 246 238; /* #FAF6EE */
+    --brand-paper: 255 255 255; /* #FFFFFF */
+    --brand-accent: 238 160 43; /* #EEA02B */
+    --brand-accent-dark: 147 77 16; /* #934D10 */
+    --brand-accent-light: 245 176 71; /* #F5B047 */
+    --brand-muted: 107 95 87; /* #6B5F57 */
+    --brand-muted-on-ink: 188 179 169; /* #BCB3A9 */
+
+    --background: 40 55% 96%;
+    --foreground: 30 25% 8%;
+    --card: 0 0% 100%;
     --card-foreground: 30 25% 8%;
     --popover: 0 0% 100%;
     --popover-foreground: 30 25% 8%;
-    --primary: 30 25% 8%; /* ink buttons match landing CTAs */
+    --primary: 30 25% 8%;
     --primary-foreground: 40 55% 96%;
     --secondary: 40 30% 92%;
     --secondary-foreground: 30 25% 8%;
     --muted: 40 25% 93%;
-    --muted-foreground: 24 10% 38%; /* brand-muted #6B5F57 */
+    --muted-foreground: 24 10% 38%;
     --accent: 40 30% 92%;
     --accent-foreground: 30 25% 8%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
     --border: 30 12% 86%;
     --input: 30 12% 86%;
-    --ring: 36 85% 55%; /* brand-accent focus rings */
+    --ring: 36 85% 55%;
     --radius: 0.625rem;
     --chart-1: 36 85% 55%;
     --chart-2: 28 80% 32%;
     --chart-3: 30 25% 8%;
     --chart-4: 40 55% 80%;
     --chart-5: 24 10% 50%;
+
+    --shadow-color: 25 20 15;
   }
 
   .dark {
-    --background: 30 20% 8%;
+    color-scheme: dark;
+
+    /* Warm near-black canvas from ink; cream becomes primary text */
+    --brand-ink: 250 246 238; /* cream text/icons */
+    --brand-cream: 22 18 14; /* #16120E page */
+    --brand-paper: 36 30 24; /* #241E18 elevated */
+    --brand-accent: 238 160 43;
+    --brand-accent-dark: 245 176 71; /* readable accent on dark */
+    --brand-accent-light: 245 176 71;
+    --brand-muted: 188 179 169; /* secondary text */
+    --brand-muted-on-ink: 107 95 87; /* muted on light chips */
+
+    --background: 30 22% 7%;
     --foreground: 40 40% 94%;
-    --card: 30 16% 12%;
+    --card: 30 18% 12%;
     --card-foreground: 40 40% 94%;
-    --popover: 30 16% 12%;
+    --popover: 30 18% 12%;
     --popover-foreground: 40 40% 94%;
     --primary: 40 40% 94%;
-    --primary-foreground: 30 20% 8%;
-    --secondary: 30 12% 16%;
+    --primary-foreground: 30 22% 7%;
+    --secondary: 30 14% 16%;
     --secondary-foreground: 40 40% 94%;
-    --muted: 30 12% 16%;
-    --muted-foreground: 30 10% 65%;
-    --accent: 30 12% 18%;
+    --muted: 30 14% 16%;
+    --muted-foreground: 30 12% 68%;
+    --accent: 30 14% 18%;
     --accent-foreground: 40 40% 94%;
     --destructive: 0 62% 45%;
     --destructive-foreground: 0 0% 98%;
-    --border: 30 10% 22%;
-    --input: 30 10% 22%;
+    --border: 30 12% 22%;
+    --input: 30 12% 22%;
     --ring: 36 85% 55%;
+
+    --shadow-color: 0 0 0;
+  }
+
+  /*
+   * Marketing + auth stay light even when the OS/html theme is dark.
+   * Variables redeclared on this subtree so children inherit light tokens.
+   */
+  .force-light {
+    color-scheme: light;
+
+    --brand-ink: 25 20 15;
+    --brand-cream: 250 246 238;
+    --brand-paper: 255 255 255;
+    --brand-accent: 238 160 43;
+    --brand-accent-dark: 147 77 16;
+    --brand-accent-light: 245 176 71;
+    --brand-muted: 107 95 87;
+    --brand-muted-on-ink: 188 179 169;
+
+    --background: 40 55% 96%;
+    --foreground: 30 25% 8%;
+    --card: 0 0% 100%;
+    --card-foreground: 30 25% 8%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 30 25% 8%;
+    --primary: 30 25% 8%;
+    --primary-foreground: 40 55% 96%;
+    --secondary: 40 30% 92%;
+    --secondary-foreground: 30 25% 8%;
+    --muted: 40 25% 93%;
+    --muted-foreground: 24 10% 38%;
+    --accent: 40 30% 92%;
+    --accent-foreground: 30 25% 8%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 30 12% 86%;
+    --input: 30 12% 86%;
+    --ring: 36 85% 55%;
+    --shadow-color: 25 20 15;
   }
 }
 
@@ -66,12 +136,12 @@
 
 @layer utilities {
   .surface-paper {
-    @apply rounded-2xl border border-brand-ink/10 bg-brand-paper shadow-sm dark:border-white/10 dark:bg-card;
+    @apply rounded-2xl border border-brand-ink/10 bg-brand-paper shadow-sm;
   }
   .surface-inset {
-    @apply rounded-xl border border-brand-ink/10 bg-brand-cream/60 dark:border-white/10 dark:bg-muted;
+    @apply rounded-xl border border-brand-ink/10 bg-brand-cream/60;
   }
   .text-eyebrow {
-    @apply font-mono text-xs uppercase tracking-[0.2em] text-brand-muted dark:text-muted-foreground;
+    @apply font-mono text-xs uppercase tracking-[0.2em] text-brand-muted;
   }
 }

@@ -14,7 +14,7 @@ export default function AuthLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-brand-cream">
+    <div className="force-light relative flex min-h-screen flex-col overflow-hidden bg-brand-cream text-brand-ink">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-gradient-to-b from-brand-ink/[0.04] to-transparent"

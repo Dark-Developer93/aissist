@@ -7,7 +7,7 @@ export default function MainLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="force-light flex min-h-screen flex-col bg-brand-cream text-brand-ink">
       <Header />
       <main className="flex-1">{children}</main>
       <Footer />

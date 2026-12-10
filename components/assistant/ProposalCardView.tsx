@@ -42,7 +42,7 @@ const ProposalCardView = ({
         {card.destructive ? (
           <Trash2
             aria-hidden
-            className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
+            className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400"
           />
         ) : (
           <ArrowRight
@@ -86,7 +86,9 @@ const ProposalCardView = ({
         <p
           className={clsx(
             "text-xs",
-            status === "failed" ? "text-red-700" : "text-brand-muted",
+            status === "failed"
+              ? "text-red-700 dark:text-red-300"
+              : "text-brand-muted",
           )}
           role={status === "failed" ? "alert" : undefined}
         >
