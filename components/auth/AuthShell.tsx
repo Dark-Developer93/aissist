@@ -1,21 +1,17 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
-
 export function AuthShell({
   title,
   description,
   children,
   alternate,
-  googleLabel,
   footerNote,
 }: {
   title: string;
   description: string;
   children: ReactNode;
   alternate: { prompt: string; href: string; label: string };
-  googleLabel?: string;
   footerNote?: ReactNode;
 }) {
   return (
@@ -27,20 +23,6 @@ export function AuthShell({
       <p className="mt-2 text-sm text-brand-muted">{description}</p>
 
       <div className="mt-8 space-y-4">{children}</div>
-
-      {googleLabel ? (
-        <>
-          <div className="relative my-6">
-            <div aria-hidden className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-brand-ink/10" />
-            </div>
-            <div className="relative flex justify-center text-xs uppercase tracking-wide">
-              <span className="bg-brand-paper px-3 text-brand-muted">or</span>
-            </div>
-          </div>
-          <GoogleAuthButton label={googleLabel} />
-        </>
-      ) : null}
 
       <p className="mt-6 text-center text-sm text-brand-muted">
         {alternate.prompt}{" "}

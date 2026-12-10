@@ -45,8 +45,7 @@ export function SignUpForm() {
   return (
     <AuthShell
       title="Create your account"
-      description="Use email and a password, or continue with Google."
-      googleLabel="Continue with Google"
+      description="Sign up with your email and a password."
       alternate={{
         prompt: "Already have an account?",
         href: "/auth/login",

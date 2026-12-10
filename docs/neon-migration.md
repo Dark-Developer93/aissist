@@ -11,7 +11,7 @@ Nothing is cut over to production until Abdullah approves.
 | AI | `@google/genai` (unchanged models) |
 | DB | Neon Postgres via `@neondatabase/serverless` + Drizzle ORM |
 | Vectors | `pgvector` (1536-d embeddings) |
-| Auth | Better Auth (email+password + Google) on the same DB |
+| Auth | Better Auth (**email + password only** for now) on the same DB |
 | Email | Nodemailer + React Email (not Resend) |
 | Client data | TanStack Query (phase 2) |
 | Jobs | Vercel Cron + `CRON_SECRET` (phase 3) |
@@ -25,7 +25,7 @@ Nothing is cut over to production until Abdullah approves.
 
 ## Schema summary (Postgres)
 
-**Auth (Better Auth):** `user` (with `plan` default `free`), `session`, `account`, `verification`, `rate_limit`.
+**Auth (Better Auth):** `user` (with `plan` default `free`), `session`, `account` (kept for credential accounts), `verification`, `rate_limit`.
 
 **App:** `projects`, `labels`, `todos` (embedding `vector(1536)` + HNSW cosine), `sub_todos` (cascade delete from parent todo), `user_preferences`, `ai_calls` (optional `cost_micro_usd`, `credits`, `cached_input_tokens`), `model_prices`, `ai_usage_monthly`.
 
@@ -35,8 +35,8 @@ See `.env.example`. Critical for phase 1:
 
 - `DATABASE_URL` / `DATABASE_URL_UNPOOLED`
 - `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 - `EMAIL_SERVER_HOST`, `EMAIL_SERVER_PORT`, `EMAIL_SERVER_USER`, `EMAIL_SERVER_PASSWORD`, `EMAIL_FROM`
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — **currently unused by Better Auth**; kept for later and still used by legacy Convex NextAuth
 
 ## Neon setup (Abdullah)
 
@@ -46,24 +46,11 @@ See `.env.example`. Critical for phase 1:
 4. Copy pooled URL → `DATABASE_URL`, direct URL → `DATABASE_URL_UNPOOLED`.
 5. Run `yarn db:migrate` against the unpooled URL.
 
-## Google OAuth redirect change
+## Google login status
 
-Better Auth owns `/api/auth/*`. Add this URI in Google Cloud Console:
+**Better Auth Google OAuth is disabled** — the new auth pages are email + password only (verify, reset, rate limits).
 
-```text
-https://<your-domain>/api/auth/callback/google
-```
-
-Local:
-
-```text
-http://localhost:3000/api/auth/callback/google
-```
-
-Legacy Convex NextAuth is temporarily mounted at `/api/convex-auth/*` (basePath)
-so both stacks can coexist until phase 4.
-
-Account linking is enabled for Google with verified emails so existing Google users keep the same account when email+password is added later.
+Production still signs in with **Google via Convex NextAuth** at `/api/convex-auth/*` until cutover. No new Google redirect URI is required for Better Auth right now. `GOOGLE_CLIENT_*` env vars stay in place for that legacy path and for a possible later re-enable.
 
 ## Local DB for agents / CI
 
@@ -77,7 +64,7 @@ yarn db:migrate
 
 ## Cutover / rollback (outline)
 
-**Cutover (later):** export Convex → run `scripts/migrate-convex-to-neon.ts` → flip Vercel env to Neon + Better Auth → remove Convex env → smoke auth + tasks + AI.
+**Cutover (later):** export Convex → run `scripts/migrate-convex-to-neon.ts` → flip Vercel env to Neon + Better Auth → remove Convex env → smoke email/password auth + tasks + AI.
 
 **Rollback:** keep Convex deployment and NextAuth env until cutover is verified; revert the Vercel env pointer to Convex URLs / secrets. Schema on Neon is additive and unused until traffic flips.
 

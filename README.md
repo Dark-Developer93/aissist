@@ -9,7 +9,7 @@ The backend is migrating from Convex to **Neon Postgres + Better Auth**. See [`d
 - **Next.js 14** (App Router) + TypeScript + Tailwind
 - **Convex** (current production data / AI HTTP) — kept until phase 4
 - **Neon Postgres + Drizzle + pgvector** (migration target)
-- **Better Auth** email/password (new auth pages); legacy Google via NextAuth at `/api/convex-auth`
+- **Better Auth** email/password only for now; legacy Google via NextAuth at `/api/convex-auth`
 - **Nodemailer + React Email** — from `aissist <aissist@wemaad.net>` (Gmail send-as)
 - **Google Gemini** via `@google/genai`
 - **Yarn 1.22.19** and **Node 26.x** (see `package.json` `engines`)

@@ -50,8 +50,7 @@ export function SignInForm() {
   return (
     <AuthShell
       title="Welcome back"
-      description="Sign in with email or Google to get back to your tasks."
-      googleLabel="Continue with Google"
+      description="Sign in with your email and password to get back to your tasks."
       alternate={{
         prompt: "New to AIssist?",
         href: "/auth/signup",

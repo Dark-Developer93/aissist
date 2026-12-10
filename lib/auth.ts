@@ -15,12 +15,10 @@ function appUrl(): string {
 }
 
 /**
- * Better Auth on Neon/Postgres via Drizzle. Email+password (verify + reset)
- * and Google OAuth with account linking by verified email.
- *
- * Google redirect URI (register in Google Cloud Console):
- *   {BETTER_AUTH_URL}/api/auth/callback/google
- * e.g. https://aissist-sadaqa.vercel.app/api/auth/callback/google
+ * Better Auth on Neon/Postgres via Drizzle. Email + password only for now
+ * (verify + reset + rate limits). Google OAuth is disabled on this stack;
+ * production still uses Convex NextAuth Google at `/api/convex-auth` until
+ * cutover. `GOOGLE_CLIENT_*` env vars are kept for later.
  */
 export const auth = betterAuth({
   appName: "AIssist",
@@ -77,20 +75,6 @@ export const auth = betterAuth({
           url: `${appUrl()}/loggedin/start`,
         },
       });
-    },
-  },
-  socialProviders: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID as string,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
-      prompt: "select_account",
-    },
-  },
-  account: {
-    accountLinking: {
-      enabled: true,
-      trustedProviders: ["google"],
-      allowDifferentEmails: false,
     },
   },
   rateLimit: {
