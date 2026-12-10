@@ -72,3 +72,16 @@ export async function getOwnedUserProject(
   }
   return doc;
 }
+
+/** Preferences row for the signed-in user, or null if none saved yet. */
+export async function getOwnedUserPreferences(
+  ctx: DbCtx,
+  userId: Id<"users">,
+): Promise<Doc<"userPreferences"> | null> {
+  return (
+    (await ctx.db
+      .query("userPreferences")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique()) ?? null
+  );
+}

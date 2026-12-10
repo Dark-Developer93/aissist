@@ -3,7 +3,7 @@
 import { signIn, signOut } from "@/auth";
 
 export async function signInAction() {
-  await signIn("google", { redirectTo: "/loggedin" });
+  await signIn("google", { redirectTo: "/loggedin/start" });
 }
 
 export async function signOutAction() {
