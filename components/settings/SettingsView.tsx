@@ -502,7 +502,7 @@ function SettingsViewNeon() {
           className="gap-2 border-brand-ink/15"
           onClick={async () => {
             await authClient.signOut();
-            router.push("/auth/signin");
+            router.push("/auth/login");
             router.refresh();
           }}
         >
