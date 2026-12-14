@@ -12,12 +12,33 @@ import {
   type GenerateRequest,
   type GeminiCallMeta,
 } from "@/convex/lib/gemini";
+import { computeCostMicroUsd, creditsForCost } from "@/lib/ai/pricing";
 import type { AiCallRecord, AiFeature } from "@/lib/ai/types";
 import { recordAiCall } from "@/lib/data/aiCalls";
+import { getModelPrices } from "@/lib/data/modelPrices";
+
+/**
+ * Fills in `costMicroUsd`/`credits` from token usage + `model_prices`
+ * before the row is written. Only successful calls carry token counts
+ * (see `buildAiCallRecord`), so a failed call always costs/charges 0.
+ */
+async function priceAiCall(
+  db: AppDb,
+  record: AiCallRecord,
+): Promise<AiCallRecord> {
+  if (record.status !== "success") {
+    return { ...record, costMicroUsd: 0, credits: 0 };
+  }
+  const prices = await getModelPrices(db);
+  const costMicroUsd = computeCostMicroUsd(record, prices);
+  const credits = creditsForCost(costMicroUsd, record.operation);
+  return { ...record, costMicroUsd: costMicroUsd ?? 0, credits };
+}
 
 async function logAiCall(db: AppDb, record: AiCallRecord): Promise<void> {
   try {
-    await recordAiCall(db, record);
+    const priced = await priceAiCall(db, record);
+    await recordAiCall(db, priced);
   } catch (error) {
     console.error("Could not write the AI activity log", error);
   }

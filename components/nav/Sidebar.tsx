@@ -7,6 +7,7 @@ import AddTaskNavButton from "@/components/add-tasks/AddTaskNavButton";
 import UserProfile from "@/components/user-profile/UserProfile";
 import PrimaryNavList from "./PrimaryNavList";
 import ProjectsNavLink from "./ProjectsNavLink";
+import UsageMeter from "./UsageMeter";
 
 const Sidebar = () => {
   return (
@@ -25,6 +26,7 @@ const Sidebar = () => {
         </nav>
       </div>
       <div className="shrink-0 space-y-3 border-t border-brand-ink/10 p-4">
+        <UsageMeter />
         <div className="rounded-xl border border-brand-ink/10 bg-brand-cream/80 p-3">
           <div className="flex items-center gap-2 text-brand-accentDark">
             <Sparkles className="h-4 w-4" aria-hidden />

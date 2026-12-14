@@ -18,6 +18,7 @@ import {
   lastActiveAtSubquery,
   taskCountSubquery,
 } from "@/lib/admin/user-aggregates";
+import type { UserPlanId } from "@/lib/ai/plans";
 
 export async function countAdmins(db: AppDb): Promise<number> {
   const [row] = await db
@@ -108,6 +109,46 @@ export async function getAdminUserDetail(db: AppDb, userId: string) {
   if (!row) return null;
   const { users } = await listAdminUsers(db, { q: row.email, limit: 5 });
   return users.find((entry) => entry.id === userId) ?? null;
+}
+
+/**
+ * Admin override for a user's SaaS plan. Payments are deferred — this is
+ * the only way to assign pro/team/business today (free remains the default
+ * on sign-up).
+ */
+export async function setUserPlan(
+  db: AppDb,
+  options: {
+    actorUserId: string;
+    actorEmail: string;
+    targetUserId: string;
+    plan: UserPlanId;
+  },
+) {
+  const [target] = await db
+    .select()
+    .from(user)
+    .where(eq(user.id, options.targetUserId))
+    .limit(1);
+  if (!target) {
+    throw new AdminGuardError("not_found", "User not found");
+  }
+
+  await db
+    .update(user)
+    .set({ plan: options.plan, updatedAt: new Date() })
+    .where(eq(user.id, target.id));
+
+  await writeAuditLog(db, {
+    actorUserId: options.actorUserId,
+    actorEmail: options.actorEmail,
+    action: "set_plan",
+    targetUserId: target.id,
+    targetEmail: target.email,
+    metadata: { from: target.plan, to: options.plan },
+  });
+
+  return { id: target.id, plan: options.plan };
 }
 
 export async function setUserRole(

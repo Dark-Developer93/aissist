@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { assertRuntimeDatabase, getDb, type AppDb } from "@/db/client";
+import { RateLimitedError } from "@/lib/data/aiCalls";
+import { QuotaExceededError } from "@/lib/ai/quota";
 import { UnauthorizedError } from "@/lib/auth-errors";
 import { ensureSystemDefaults } from "@/lib/data/system";
 import { requireUser } from "@/lib/require-user";
@@ -10,6 +12,26 @@ export type AuthedHandler = (
   userId: string,
   request: Request,
 ) => Promise<Response>;
+
+/**
+ * JSON body shape shared with the Convex AI HTTP actions' `AiErrorBody`
+ * (`convex/lib/assistant/protocol.ts`), so `lib/ai/client.ts` (used by
+ * both backends for chat/capture) parses either one the same way. Other
+ * Neon routes read this via `lib/query/api-client.ts`'s flat-or-nested
+ * `request()` helper.
+ */
+export function aiErrorResponse(
+  code: string,
+  message: string,
+  status: number,
+  extra: Record<string, unknown> = {},
+  headers: Record<string, string> = {},
+) {
+  return NextResponse.json(
+    { error: { code, message, ...extra } },
+    { status, headers },
+  );
+}
 
 /** Auth + runtime DB guard for Neon data/AI route handlers. */
 export async function withAuthedDb(
@@ -26,6 +48,22 @@ export async function withAuthedDb(
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (error instanceof QuotaExceededError) {
+      return aiErrorResponse("quota_exceeded", error.message, 402, {
+        resetsAt: error.resetsAt.toISOString(),
+        creditsUsed: error.creditsUsed,
+        creditsLimit: error.creditsLimit,
+      });
+    }
+    if (error instanceof RateLimitedError) {
+      return aiErrorResponse(
+        "rate_limited",
+        error.message,
+        429,
+        { retryAfterSeconds: error.retryAfterSeconds },
+        { "Retry-After": String(error.retryAfterSeconds) },
+      );
     }
     const message =
       error instanceof Error ? error.message : "Internal server error";

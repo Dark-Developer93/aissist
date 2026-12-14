@@ -21,6 +21,12 @@ export default function Footer() {
         <nav className="flex gap-6">
           <Link
             className="text-xs text-brand-muted underline-offset-4 hover:text-brand-ink hover:underline"
+            href="/pricing"
+          >
+            Pricing
+          </Link>
+          <Link
+            className="text-xs text-brand-muted underline-offset-4 hover:text-brand-ink hover:underline"
             href="/terms"
           >
             Terms of Service

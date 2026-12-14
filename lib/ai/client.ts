@@ -20,6 +20,8 @@ export function convexSiteUrl(): string {
 const FRIENDLY_MESSAGES: Record<AiErrorCode, string> = {
   rate_limited:
     "The free Gemini tier is at its per-minute limit. Give it a few seconds and try again.",
+  quota_exceeded:
+    "You've used all your AI credits for this month. They'll refresh next month, or ask an admin to change your plan.",
   unavailable: "Gemini is busy right now. Please try again in a moment.",
   bad_request: "That request couldn't be processed.",
   unauthorized: "Your session expired. Refresh the page and sign in again.",
@@ -33,11 +35,19 @@ export class AiRequestError extends Error {
 
   readonly retryAfterSeconds?: number;
 
-  constructor(code: AiErrorCode, message?: string, retryAfterSeconds?: number) {
+  readonly resetsAt?: string;
+
+  constructor(
+    code: AiErrorCode,
+    message?: string,
+    retryAfterSeconds?: number,
+    resetsAt?: string,
+  ) {
     super(message || FRIENDLY_MESSAGES[code]);
     this.name = "AiRequestError";
     this.code = code;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.resetsAt = resetsAt;
   }
 }
 
@@ -50,6 +60,7 @@ function isErrorCode(value: unknown): value is AiErrorCode {
 
 function codeForStatus(status: number): AiErrorCode {
   if (status === 401 || status === 403) return "unauthorized";
+  if (status === 402) return "quota_exceeded";
   if (status === 413) return "too_large";
   if (status === 415) return "unsupported_type";
   if (status === 429) return "rate_limited";
@@ -71,6 +82,7 @@ async function toError(response: Response): Promise<AiRequestError> {
         (Number.isFinite(retryHeader) && retryHeader > 0
           ? retryHeader
           : undefined),
+      body.error?.resetsAt,
     );
   } catch {
     return new AiRequestError(codeForStatus(response.status));
@@ -169,12 +181,14 @@ export function describeAiError(error: unknown): {
   code: AiErrorCode;
   message: string;
   retryAfterSeconds?: number;
+  resetsAt?: string;
 } {
   if (error instanceof AiRequestError) {
     return {
       code: error.code,
       message: error.message,
       retryAfterSeconds: error.retryAfterSeconds,
+      resetsAt: error.resetsAt,
     };
   }
   return { code: "internal", message: FRIENDLY_MESSAGES.internal };

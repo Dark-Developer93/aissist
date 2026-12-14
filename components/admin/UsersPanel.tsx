@@ -26,6 +26,14 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAdminFetch } from "@/components/admin/useAdminFetch";
+import { PLAN_LABELS, USER_PLANS, type UserPlanId } from "@/lib/ai/plans";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export type AdminUserRow = {
   id: string;
@@ -228,7 +236,32 @@ export function UsersPanel({
                   Role: <strong>{selected.role}</strong>
                   {selected.banned ? " · banned" : ""}
                 </p>
-                <p>Plan: {selected.plan}</p>
+                <div className="space-y-2">
+                  <Label htmlFor="user-plan">Plan</Label>
+                  <Select
+                    value={selected.plan}
+                    disabled={busy || Boolean(initialData)}
+                    onValueChange={(value) =>
+                      fire(`/api/admin/users/${selected.id}/plan`, {
+                        plan: value,
+                      })
+                    }
+                  >
+                    <SelectTrigger id="user-plan" className="max-w-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {USER_PLANS.map((plan) => (
+                        <SelectItem key={plan} value={plan}>
+                          {PLAN_LABELS[plan as UserPlanId]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-brand-muted">
+                    Admin override only — payments are not live yet.
+                  </p>
+                </div>
                 <p>
                   Tasks: {selected.taskCount} · AI: {selected.aiRequestCount} (
                   {selected.aiCostUsd})

@@ -373,20 +373,23 @@ export async function embedWithMeta(
 ): Promise<{ values: number[]; meta: GeminiCallMeta }> {
   const counter: AttemptCounter = { attempts: 0 };
   try {
-    const values = await withRetry(
+    const { embedding, tokenCount } = await withRetry(
       async () => {
         const response = await getClient().models.embedContent({
           model: EMBEDDING_MODEL,
           contents: text,
           config: { outputDimensionality: EMBEDDING_DIMENSIONS },
         });
-        const embedding = response.embeddings?.[0]?.values;
-        if (!embedding || embedding.length !== EMBEDDING_DIMENSIONS) {
+        const values = response.embeddings?.[0]?.values;
+        if (!values || values.length !== EMBEDDING_DIMENSIONS) {
           throw new GeminiResponseError(
-            `Gemini returned an embedding with ${embedding?.length ?? 0} dimensions, expected ${EMBEDDING_DIMENSIONS}`,
+            `Gemini returned an embedding with ${values?.length ?? 0} dimensions, expected ${EMBEDDING_DIMENSIONS}`,
           );
         }
-        return embedding;
+        return {
+          embedding: values,
+          tokenCount: response.embeddings?.[0]?.statistics?.tokenCount,
+        };
       },
       "Gemini embedContent",
       counter,
@@ -396,11 +399,14 @@ export async function embedWithMeta(
     // for cosine-similarity vector search to behave correctly.
     // https://ai.google.dev/gemini-api/docs/embeddings
     return {
-      values: normalizeVector(values),
+      values: normalizeVector(embedding),
       meta: {
         model: EMBEDDING_MODEL,
         attempts: counter.attempts,
         fallbackUsed: false,
+        // Embeddings have no output tokens; `inputTokens` drives Phase 4
+        // cost tracking (see lib/ai/pricing.ts).
+        inputTokens: tokenCount,
       },
     };
   } catch (error) {

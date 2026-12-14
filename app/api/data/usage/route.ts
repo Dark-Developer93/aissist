@@ -1,0 +1,20 @@
+import { withAuthedDb, jsonOk } from "@/lib/data/http";
+import { formatResetDate, getMonthlyUsage } from "@/lib/ai/quota";
+
+export const runtime = "nodejs";
+
+/** Current-month AI credit usage for the signed-in user (Neon path). */
+export async function GET(request: Request) {
+  return withAuthedDb(request, async (db, userId) => {
+    const usage = await getMonthlyUsage(db, userId);
+    return jsonOk({
+      plan: usage.plan,
+      month: usage.month,
+      creditsUsed: usage.creditsUsed,
+      creditsLimit: usage.creditsLimit,
+      remaining: usage.remaining,
+      resetsAt: usage.resetsAt.toISOString(),
+      resetsLabel: formatResetDate(usage.resetsAt),
+    });
+  });
+}

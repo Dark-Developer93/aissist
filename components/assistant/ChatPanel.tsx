@@ -135,6 +135,7 @@ function ChatPanelView({
                 code: event.code,
                 message: event.message,
                 retryAfterSeconds: event.retryAfterSeconds,
+                resetsAt: event.resetsAt,
               },
             };
           case "done":

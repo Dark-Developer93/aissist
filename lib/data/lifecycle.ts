@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 
 import type { AppDb } from "@/db/client";
 import { subTodos, todos } from "@/db/schema";
-import { checkSoftRateLimit } from "@/lib/data/aiCalls";
+import { canAttemptSoftAiCall } from "@/lib/data/aiCalls";
 import { trackedEmbed } from "@/lib/ai/tracking";
 
 /**
@@ -42,7 +42,8 @@ export async function deleteOwnedSubTodosForProject(
 
 /**
  * Soft-refresh embedding after a title rename. Soft-skips Gemini when the
- * shared per-minute budget is exhausted; cron backfills null embeddings.
+ * shared per-minute budget or the monthly credit quota is exhausted; cron
+ * backfills null embeddings.
  */
 export async function refreshTitleEmbedding(
   db: AppDb,
@@ -51,8 +52,8 @@ export async function refreshTitleEmbedding(
   id: string,
   title: string,
 ): Promise<"embedded" | "skipped" | "failed"> {
-  const limited = await checkSoftRateLimit(db, userId);
-  if (limited) return "skipped";
+  const canEmbed = await canAttemptSoftAiCall(db, userId);
+  if (!canEmbed) return "skipped";
   try {
     const values = await trackedEmbed(
       db,

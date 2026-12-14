@@ -10,6 +10,66 @@ import type {
   UserPreferences,
 } from "@/lib/preferences";
 
+/**
+ * Thrown by `request()` for a non-ok response. Carries the structured
+ * fields the Phase 4 quota/rate-limit JSON bodies add (see
+ * `lib/data/http.ts`'s `aiErrorResponse`) when present, so UI can show the
+ * reset date or a countdown instead of just the message text.
+ */
+export class ApiRequestError extends Error {
+  readonly code?: string;
+
+  readonly resetsAt?: string;
+
+  readonly creditsUsed?: number;
+
+  readonly creditsLimit?: number;
+
+  readonly retryAfterSeconds?: number;
+
+  constructor(
+    message: string,
+    extra: {
+      code?: string;
+      resetsAt?: string;
+      creditsUsed?: number;
+      creditsLimit?: number;
+      retryAfterSeconds?: number;
+    } = {},
+  ) {
+    super(message);
+    this.name = "ApiRequestError";
+    Object.assign(this, extra);
+  }
+}
+
+/**
+ * `error` is either a plain string (most Neon routes) or the nested
+ * `{ code, message, ... }` shape AI quota/rate-limit errors use — read
+ * whichever is present.
+ */
+function parseApiError(body: unknown, status: number): ApiRequestError {
+  const error = (body as { error?: unknown } | null)?.error;
+  if (error && typeof error === "object") {
+    const nested = error as {
+      code?: string;
+      message?: string;
+      resetsAt?: string;
+      creditsUsed?: number;
+      creditsLimit?: number;
+      retryAfterSeconds?: number;
+    };
+    return new ApiRequestError(
+      nested.message || `Request failed (${status})`,
+      nested,
+    );
+  }
+  if (typeof error === "string" && error) {
+    return new ApiRequestError(error);
+  }
+  return new ApiRequestError(`Request failed (${status})`);
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     ...init,
@@ -19,10 +79,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as {
-      error?: string;
-    };
-    throw new Error(body.error || `Request failed (${response.status})`);
+    const body = await response.json().catch(() => null);
+    throw parseApiError(body, response.status);
   }
   if (response.status === 204) {
     return undefined as T;
@@ -150,6 +208,18 @@ export const neonApi = {
         body: JSON.stringify(patch),
       }),
     export: () => request<UserDataExport>("/api/data/preferences?export=1"),
+  },
+  usage: {
+    monthly: () =>
+      request<{
+        plan: string;
+        month: string;
+        creditsUsed: number;
+        creditsLimit: number;
+        remaining: number;
+        resetsAt: string;
+        resetsLabel: string;
+      }>("/api/data/usage"),
   },
   search: {
     tasks: (query: string) =>

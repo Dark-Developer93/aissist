@@ -7,10 +7,10 @@ import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Logo from "@/components/brand/Logo";
 
-const navItems = [
+const sectionNav = [
   { id: "features", label: "Features" },
   { id: "how-it-works", label: "How it works" },
-];
+] as const;
 
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -27,7 +27,7 @@ export default function Header() {
           <Logo />
         </Link>
         <nav className="ml-auto flex items-center gap-1 sm:gap-2">
-          {navItems.map(({ id, label }) => (
+          {sectionNav.map(({ id, label }) => (
             <Button
               key={id}
               variant="ghost"
@@ -37,6 +37,14 @@ export default function Header() {
               {label}
             </Button>
           ))}
+          <Link href="/pricing" className="hidden md:flex">
+            <Button
+              variant="ghost"
+              className="text-brand-ink hover:bg-brand-ink/5 hover:text-brand-ink"
+            >
+              Pricing
+            </Button>
+          </Link>
           <Link href="/auth/login" className="hidden md:flex">
             <Button
               variant="ghost"
@@ -69,7 +77,7 @@ export default function Header() {
       {isMenuOpen && (
         <div className="border-b border-brand-ink/10 bg-brand-cream md:hidden">
           <nav className="flex flex-col items-stretch gap-1 p-4">
-            {navItems.map(({ id, label }) => (
+            {sectionNav.map(({ id, label }) => (
               <Button
                 key={id}
                 variant="ghost"
@@ -79,6 +87,14 @@ export default function Header() {
                 {label}
               </Button>
             ))}
+            <Link href="/pricing" onClick={() => setIsMenuOpen(false)}>
+              <Button
+                variant="ghost"
+                className="w-full justify-start text-brand-ink hover:bg-brand-ink/5"
+              >
+                Pricing
+              </Button>
+            </Link>
             <Link href="/auth/login" onClick={() => setIsMenuOpen(false)}>
               <Button
                 variant="ghost"

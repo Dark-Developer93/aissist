@@ -1,5 +1,5 @@
 import { withAuthedDb, jsonOk, readJsonBody } from "@/lib/data/http";
-import { assertNotRateLimited } from "@/lib/data/aiCalls";
+import { assertAiCallAllowed } from "@/lib/data/aiCalls";
 import { searchTasksByEmbedding } from "@/lib/data/search";
 import { trackedEmbed } from "@/lib/ai/tracking";
 
@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     const query = body.query?.trim() ?? "";
     if (!query) return jsonOk([]);
 
-    await assertNotRateLimited(db, userId);
+    await assertAiCallAllowed(db, userId);
     const embedding = await trackedEmbed(
       db,
       { userId, feature: "search" },

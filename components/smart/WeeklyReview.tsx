@@ -371,9 +371,12 @@ function WeeklyReviewNeon() {
         tzOffsetMinutes: new Date().getTimezoneOffset(),
       })) as ReviewResult;
       setReview(result);
-    } catch {
+    } catch (error) {
       toast({
-        title: "Couldn't generate the weekly review",
+        title:
+          error instanceof Error
+            ? error.message
+            : "Couldn't generate the weekly review",
         duration: 4000,
       });
     } finally {

@@ -1,5 +1,5 @@
 import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
-import { assertNotRateLimited } from "@/lib/data/aiCalls";
+import { assertAiCallAllowed } from "@/lib/data/aiCalls";
 import { listProjects } from "@/lib/data/projects";
 import { listTodos } from "@/lib/data/todos";
 import { trackedGenerateText } from "@/lib/ai/tracking";
@@ -52,8 +52,11 @@ export async function POST(request: Request) {
       "Here's a look at your week based on completed and slipped tasks.";
     let suggestions: string[] = [];
     if (body.useAi !== false) {
-      await assertNotRateLimited(db, userId);
       try {
+        // Rate limit + monthly quota, same best-effort fallback as a
+        // Gemini outage: the deterministic review still returns, just
+        // without the AI-written summary/suggestions.
+        await assertAiCallAllowed(db, userId);
         const { text } = await trackedGenerateText(
           db,
           { userId, feature: "weekly_review" },

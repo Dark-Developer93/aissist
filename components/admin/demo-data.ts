@@ -199,6 +199,71 @@ export const DEMO_USERS = {
   offset: 0,
 };
 
+export const DEMO_USAGE = {
+  month: "2026-12",
+  byUser: [
+    {
+      userId: "u1",
+      email: "ada@example.com",
+      name: "Ada",
+      plan: "pro",
+      creditsUsed: 420,
+      costMicroUsd: 4_100_000,
+      costUsd: "$4.10",
+      callCount: 180,
+    },
+    {
+      userId: "u2",
+      email: "lin@example.com",
+      name: "Lin",
+      plan: "free",
+      creditsUsed: 210,
+      costMicroUsd: 1_800_000,
+      costUsd: "$1.80",
+      callCount: 95,
+    },
+  ],
+  byFeature: [
+    {
+      feature: "plan_day",
+      calls: 120,
+      credits: 240,
+      costMicroUsd: 2_000_000,
+      costUsd: "$2.00",
+    },
+    {
+      feature: "search",
+      calls: 400,
+      credits: 40,
+      costMicroUsd: 200_000,
+      costUsd: "$0.20",
+    },
+  ],
+  byModel: [
+    {
+      model: "gemini-3.8-flash",
+      calls: 280,
+      credits: 560,
+      costMicroUsd: 5_000_000,
+      costUsd: "$5.00",
+    },
+    {
+      model: "gemini-embedding-001",
+      calls: 500,
+      credits: 50,
+      costMicroUsd: 300_000,
+      costUsd: "$0.30",
+    },
+  ],
+  totals: {
+    creditsUsed: 630,
+    costMicroUsd: 5_900_000,
+    costUsd: "$5.90",
+    callCount: 275,
+    users: 2,
+  },
+};
+
 export const DEMO_SETTINGS = {
   aiRateLimits: getAdminAiRateLimitDefaults(),
 };

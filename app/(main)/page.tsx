@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { PricingSection } from "@/components/marketing/PricingSection";
 import { ProductPreview } from "@/components/marketing/ProductPreview";
 import { ScrollToTopButton } from "@/components/marketing/ScrollToTopButton";
 
@@ -176,6 +177,8 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      <PricingSection />
 
       <section className="bg-brand-ink py-20 md:py-28">
         <div className="container px-4 text-center md:px-6">

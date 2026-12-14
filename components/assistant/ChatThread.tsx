@@ -200,7 +200,8 @@ const ChatThread = ({
                     role="alert"
                     className={clsx(
                       "flex gap-2 rounded-lg border px-3 py-2 text-xs",
-                      message.error.code === "rate_limited"
+                      message.error.code === "rate_limited" ||
+                        message.error.code === "quota_exceeded"
                         ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
                         : "border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300",
                     )}
@@ -213,6 +214,9 @@ const ChatThread = ({
                       {message.error.message}
                       {message.error.retryAfterSeconds
                         ? ` (about ${message.error.retryAfterSeconds}s)`
+                        : ""}
+                      {message.error.resetsAt
+                        ? ` Resets ${new Date(message.error.resetsAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}.`
                         : ""}
                     </span>
                   </div>
