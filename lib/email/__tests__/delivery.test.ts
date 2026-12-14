@@ -91,6 +91,6 @@ describe("auth email delivery", () => {
       source.match(/(await\s+)?(sendRequiredAuthEmail|deliverAuthEmail)\(/g) ??
       [];
     expect(calls.length).toBe(3);
-    for (const call of calls) expect(call.startsWith("await")).toBe(true);
+    expect(calls.every((call) => call.startsWith("await"))).toBe(true);
   });
 });
