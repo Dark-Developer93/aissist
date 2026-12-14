@@ -7,6 +7,7 @@ import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import Logo from "@/components/brand/Logo";
+import { WeMaAdMark } from "@/components/brand/WeMaAdMark";
 import AddTaskNavButton from "@/components/add-tasks/AddTaskNavButton";
 import UserProfile from "@/components/user-profile/UserProfile";
 import SearchForm from "@/components/nav/SearchForm";
@@ -52,6 +53,11 @@ const MobileNav = ({
           </div>
           <div className="border-t border-brand-ink/10 p-4">
             <UserProfile />
+            <div className="mt-3 flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-wide text-brand-muted/70">
+              <span>by</span>
+              <WeMaAdMark variant="icon" height={14} className="rounded-sm" />
+              <span>WeMaAd</span>
+            </div>
           </div>
         </SheetContent>
       </Sheet>

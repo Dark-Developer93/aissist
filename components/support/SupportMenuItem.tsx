@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { WeMaAdMark } from "@/components/brand/WeMaAdMark";
 import { useToast } from "@/hooks/use-toast";
 
 export const SUPPORT_EMAIL = "hello@wemaad.net";
@@ -61,6 +62,11 @@ export default function SupportMenuItem() {
               Need help?
             </DialogTitle>
             <DialogDescription className="text-brand-muted">
+              <WeMaAdMark
+                variant="icon"
+                height={14}
+                className="mr-1 inline-block rounded-sm align-text-bottom"
+              />
               The WeMaAd team is happy to help with aissist. Reach us at the
               email below and we&apos;ll get back to you.
             </DialogDescription>
