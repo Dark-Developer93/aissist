@@ -1,12 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
   <style>
     .bg{fill:#19140F}
-    .mark{fill:#EEA02B}
+    .check{fill:#FAF6EE}
+    .spark{fill:#EEA02B}
     @media (prefers-color-scheme:dark){
       .bg{fill:#FAF6EE}
-      .mark{fill:#19140F}
+      .check{fill:#19140F}
+      .spark{fill:#E58A0A}
     }
   </style>
-  <rect class="bg" width="32" height="32" rx="7"/>
-  <path class="mark" d="M16 7.2 24.8 25h-3.9l-1.75-4.55h-6.3L11.1 25H7.2L16 7.2Zm-2.55 10.55h5.1L16 12.05l-2.55 5.7Z"/>
+  <rect class="bg" width="32" height="32" rx="7.04"/>
+  <g transform="translate(5.95 7.65) scale(0.18713)">
+    <path class="check" d="M-9.55 61.55 L31.12 102.21 L80.54 40.43 L59.46 23.57 L28.88 61.79 L9.55 42.45 Z"/>
+    <path class="spark" d="M90 -13 L95.73 8.27 L117 14 L95.73 19.73 L90 41 L84.27 19.73 L63 14 L84.27 8.27 Z"/>
+  </g>
 </svg>
