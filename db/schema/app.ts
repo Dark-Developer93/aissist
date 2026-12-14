@@ -63,9 +63,7 @@ export const projects = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [
-    index("projects_user_id_idx").on(table.userId),
-  ],
+  (table) => [index("projects_user_id_idx").on(table.userId)],
 );
 
 export const labels = pgTable(
@@ -177,9 +175,7 @@ export const userPreferences = pgTable(
     autoSuggestOnNewTasks: boolean("auto_suggest_on_new_tasks")
       .notNull()
       .default(true),
-    duplicateDetection: boolean("duplicate_detection")
-      .notNull()
-      .default(true),
+    duplicateDetection: boolean("duplicate_detection").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -187,9 +183,7 @@ export const userPreferences = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [
-    uniqueIndex("user_preferences_user_id_uidx").on(table.userId),
-  ],
+  (table) => [uniqueIndex("user_preferences_user_id_uidx").on(table.userId)],
 );
 
 export const aiCalls = pgTable(
@@ -214,6 +208,11 @@ export const aiCalls = pgTable(
     costMicroUsd: integer("cost_micro_usd"),
     /** 1 credit = $0.001 of model cost, rounded up. */
     credits: integer("credits"),
+    /**
+     * Groups the Gemini calls made for one user request (e.g. the tool
+     * rounds of one Ask AI question). Null = the call is its own request.
+     */
+    turnId: text("turn_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -231,7 +230,9 @@ export const modelPrices = pgTable(
   {
     id: text("id").primaryKey(),
     model: text("model").notNull(),
-    effectiveFrom: timestamp("effective_from", { withTimezone: true }).notNull(),
+    effectiveFrom: timestamp("effective_from", {
+      withTimezone: true,
+    }).notNull(),
     effectiveTo: timestamp("effective_to", { withTimezone: true }),
     inputUsdPer1m: doublePrecision("input_usd_per_1m").notNull(),
     cachedInputUsdPer1m: doublePrecision("cached_input_usd_per_1m"),

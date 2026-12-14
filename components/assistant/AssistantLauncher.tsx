@@ -17,6 +17,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useOptionalAddTask } from "@/components/add-tasks/AddTaskProvider";
+import { isNeonDataBackend } from "@/lib/data/backend";
+
 import AssistantTabs, { type TabDef } from "./AssistantTabs";
 import type { ChatMessage, ChatMode } from "./types";
 import { useChatHistory } from "./useChatHistory";
@@ -37,7 +39,7 @@ const CapturePanel = dynamic(() => import("./CapturePanel"), {
 
 type Tab = "assistant" | "ask" | "capture";
 
-const TABS: TabDef<Tab>[] = [
+const ALL_TABS: TabDef<Tab>[] = [
   {
     id: "assistant",
     label: "Assistant",
@@ -54,6 +56,12 @@ const TABS: TabDef<Tab>[] = [
     icon: <Camera aria-hidden className="h-3.5 w-3.5" />,
   },
 ];
+
+// Voice/photo capture isn't ported to the Neon backend yet, so hide the
+// tab there instead of showing a "not enabled" error.
+const TABS = ALL_TABS.filter(
+  (tab) => tab.id !== "capture" || !isNeonDataBackend(),
+);
 
 const ID_PREFIX = "ai-panel";
 

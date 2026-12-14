@@ -105,7 +105,7 @@ export default function LandingPage() {
                 </Link>
               </div>
               <p className="mt-4 text-sm text-brand-mutedOnInk">
-                Sign in with Google. No credit card, no newsletter.
+                Free to try. No credit card, no newsletter.
               </p>
             </div>
             <ProductPreview />

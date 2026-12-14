@@ -12,6 +12,7 @@ import { parseToolCall, TOOL_DECLARATIONS } from "@/convex/lib/assistant/tools";
 import { dueDateToIsoDate, formatDueDate } from "@/convex/lib/dates";
 import { GeminiCallError, isRateLimitError } from "@/convex/lib/gemini";
 import type { AiFeature } from "@/lib/ai/types";
+import { createId } from "@/lib/ids";
 import { trackedEmbed, trackedStream } from "@/lib/ai/tracking";
 
 import {
@@ -65,11 +66,11 @@ async function retrieveTasks(
   db: AppDb,
   userId: string,
   query: string,
-  options: { feature: AiFeature; limit?: number },
+  options: { feature: AiFeature; turnId: string; limit?: number },
 ) {
   const vector = await trackedEmbed(
     db,
-    { userId, feature: options.feature },
+    { userId, feature: options.feature, turnId: options.turnId },
     query,
   );
   return retrieveTasksByVector(db, userId, vector, { limit: options.limit });
@@ -83,6 +84,9 @@ export async function runAssistant(
 ): Promise<void> {
   const now = Date.now();
   const tz = body.tzOffsetMinutes;
+  // Every Gemini call for this question shares one turn id, so the
+  // question counts once against the user's daily allowance.
+  const turnId = createId("turn");
   const contents = toContents(body.messages);
   let proposals = 0;
   let lastText = "";
@@ -113,6 +117,7 @@ export async function runAssistant(
           await send({ type: "status", label: "Searching your tasks" });
           const docs = await retrieveTasks(db, userId, call.query, {
             feature: "assistant",
+            turnId,
             limit: 8,
           });
           return {
@@ -158,7 +163,7 @@ export async function runAssistant(
     // eslint-disable-next-line no-await-in-loop
     const { parts, text } = await trackedStream(
       db,
-      { userId, feature: "assistant" },
+      { userId, feature: "assistant", turnId },
       {
         contents,
         config: {
@@ -209,8 +214,12 @@ export async function runAsk(
 ): Promise<void> {
   const tz = body.tzOffsetMinutes;
   const question = body.messages[body.messages.length - 1].text.trim();
+  const turnId = createId("turn");
   await send({ type: "status", label: "Searching your tasks" });
-  const docs = await retrieveTasks(db, userId, question, { feature: "ask" });
+  const docs = await retrieveTasks(db, userId, question, {
+    feature: "ask",
+    turnId,
+  });
   if (docs.length === 0) {
     await send({
       type: "text",
@@ -236,7 +245,7 @@ export async function runAsk(
   const history = toContents(body.messages.slice(0, -1));
   const { text } = await trackedStream(
     db,
-    { userId, feature: "ask" },
+    { userId, feature: "ask", turnId },
     {
       contents: [
         ...history,
