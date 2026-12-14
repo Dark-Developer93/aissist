@@ -8,9 +8,9 @@ import { Toaster } from "@/components/ui/toaster";
 export const metadata: Metadata = {
   title: "AIssist — a to-do list that thinks ahead",
   description:
-    "AIssist is a realtime task manager that uses Gemini to suggest the tasks you missed, prioritizes what matters, and keeps every project organized.",
+    "AIssist is a task manager that uses Gemini to suggest the tasks you missed, prioritizes what matters, and keeps every project organized.",
   keywords:
-    "AIssist, todo app, task management, AI task suggestions, productivity, Next.js, Convex",
+    "AIssist, todo app, task management, AI task suggestions, productivity, Next.js, Neon Postgres",
   // Icons come from app/icon.svg, app/favicon.ico, and app/apple-icon.png
   // via Next.js metadata file conventions. PWA icons live in app/manifest.ts.
 };
