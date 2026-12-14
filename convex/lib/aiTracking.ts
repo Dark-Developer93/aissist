@@ -110,7 +110,7 @@ export async function assertNotRateLimited(
   const limited = await checkRateLimit(ctx, userId);
   if (limited) {
     throw new Error(
-      `You're sending requests faster than the free Gemini tier allows. Try again in ${limited.retryAfterSeconds}s.`,
+      `You're sending requests too quickly. Try again in ${limited.retryAfterSeconds}s.`,
     );
   }
 }

@@ -273,7 +273,7 @@ const ChatThread = ({
           )}
         </div>
         <p className="mt-1.5 text-[11px] text-brand-muted">
-          Gemini on the free tier. Enter to send, Shift+Enter for a new line.
+          Enter to send, Shift+Enter for a new line.
         </p>
       </form>
     </div>
