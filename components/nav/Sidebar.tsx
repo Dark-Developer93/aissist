@@ -43,7 +43,7 @@ const Sidebar = () => {
         <UserProfile />
         <div className="flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-wide text-brand-muted/70">
           <span>by</span>
-          <WeMaAdMark variant="icon" height={14} className="rounded-sm" />
+          <WeMaAdMark variant="icon" height={16} className="rounded-sm" />
           <span>WeMaAd</span>
         </div>
       </div>
