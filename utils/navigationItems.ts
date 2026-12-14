@@ -6,6 +6,7 @@ import {
   Inbox,
   Shield,
   Sparkles,
+  UserCheck,
 } from "lucide-react";
 
 export const primaryItems = [
@@ -26,6 +27,13 @@ export const primaryItems = [
     href: "/loggedin/upcoming",
     navicon: CalendarDays,
     label: "Upcoming",
+  },
+  {
+    _id: "assigned",
+    href: "/loggedin/assigned",
+    navicon: UserCheck,
+    label: "Assigned to me",
+    orgOnly: true,
   },
   {
     _id: "4",

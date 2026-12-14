@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  Building2,
   ClipboardList,
   Coins,
   LayoutDashboard,
@@ -46,6 +47,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     { href: `${base}/activity`, label: "AI activity", icon: Activity },
     { href: `${base}/usage`, label: "AI usage", icon: Coins },
     { href: `${base}/users`, label: "Users", icon: Users },
+    { href: `${base}/orgs`, label: "Organizations", icon: Building2 },
     { href: `${base}/audit`, label: "Audit", icon: ClipboardList },
     { href: `${base}/settings`, label: "Settings", icon: Settings },
   ] as const;

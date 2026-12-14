@@ -5,10 +5,12 @@ import { labels, subTodos, todos } from "@/db/schema";
 import { isProtectedLabelName } from "@/convex/lib/labels";
 import { createId } from "@/lib/ids";
 
+import type { AccessContext } from "./access";
+import { workspaceSubTodoFilter, workspaceTodoFilter } from "./access";
 import {
-  getOwnedUserLabel,
-  getReadableLabel,
-  listReadableLabels,
+  getAccessibleLabel,
+  getWritableLabel,
+  listAccessibleLabels,
 } from "./ownership";
 import { serializeLabel } from "./serialize";
 import type { LabelDto } from "./types";
@@ -16,18 +18,18 @@ import { DEFAULT_LABEL_NAME, findSystemLabel } from "./system";
 
 export async function listLabels(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
 ): Promise<LabelDto[]> {
-  const rows = await listReadableLabels(db, userId);
+  const rows = await listAccessibleLabels(db, access);
   return rows.map(serializeLabel);
 }
 
 export async function getLabelById(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   labelId: string,
 ): Promise<LabelDto | null> {
-  const row = await getReadableLabel(db, labelId, userId);
+  const row = await getAccessibleLabel(db, labelId, access);
   return row ? serializeLabel(row) : null;
 }
 
@@ -38,13 +40,15 @@ export async function getDefaultLabel(db: AppDb): Promise<LabelDto | null> {
 
 export async function createLabel(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   name: string,
 ): Promise<string> {
   const id = createId("lbl");
   await db.insert(labels).values({
     id,
-    userId,
+    userId: access.userId,
+    orgId: access.orgId,
+    createdBy: access.userId,
     name,
     type: "user",
   });
@@ -53,11 +57,11 @@ export async function createLabel(
 
 export async function renameLabel(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   labelId: string,
   name: string,
 ): Promise<string | null> {
-  const label = await getOwnedUserLabel(db, labelId, userId);
+  const label = await getWritableLabel(db, labelId, access);
   if (!label) return null;
   const trimmed = name.trim();
   if (!trimmed) return null;
@@ -74,10 +78,10 @@ export async function renameLabel(
  */
 export async function deleteLabel(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   labelId: string,
 ): Promise<string | null> {
-  const label = await getOwnedUserLabel(db, labelId, userId);
+  const label = await getWritableLabel(db, labelId, access);
   if (!label || isProtectedLabelName(label.name)) return null;
 
   const defaultLabel = await findSystemLabel(db, DEFAULT_LABEL_NAME);
@@ -86,11 +90,11 @@ export async function deleteLabel(
   await db
     .update(todos)
     .set({ labelId: defaultLabel.id, updatedAt: new Date() })
-    .where(and(eq(todos.userId, userId), eq(todos.labelId, labelId)));
+    .where(and(workspaceTodoFilter(access), eq(todos.labelId, labelId)));
   await db
     .update(subTodos)
     .set({ labelId: defaultLabel.id, updatedAt: new Date() })
-    .where(and(eq(subTodos.userId, userId), eq(subTodos.labelId, labelId)));
+    .where(and(workspaceSubTodoFilter(access), eq(subTodos.labelId, labelId)));
   await db.delete(labels).where(eq(labels.id, labelId));
   return labelId;
 }

@@ -1,5 +1,5 @@
 import { EMBEDDING_MODEL } from "@/convex/lib/gemini";
-import { withAuthedDb, jsonOk, readJsonBody } from "@/lib/data/http";
+import { withAuthedWorkspace, jsonOk, readJsonBody } from "@/lib/data/http";
 import { assertAiCallAllowed } from "@/lib/data/aiCalls";
 import { searchTasksByEmbedding } from "@/lib/data/search";
 import { trackedEmbed } from "@/lib/ai/tracking";
@@ -7,17 +7,20 @@ import { trackedEmbed } from "@/lib/ai/tracking";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  return withAuthedDb(request, async (db, userId) => {
+  return withAuthedWorkspace(request, async (db, access) => {
     const body = await readJsonBody<{ query?: string }>(request);
     const query = body.query?.trim() ?? "";
     if (!query) return jsonOk([]);
 
-    await assertAiCallAllowed(db, userId, { model: EMBEDDING_MODEL });
+    await assertAiCallAllowed(db, access.userId, {
+      model: EMBEDDING_MODEL,
+      orgId: access.orgId,
+    });
     const embedding = await trackedEmbed(
       db,
-      { userId, feature: "search" },
+      { userId: access.userId, feature: "search", orgId: access.orgId },
       query,
     );
-    return jsonOk(await searchTasksByEmbedding(db, userId, embedding));
+    return jsonOk(await searchTasksByEmbedding(db, access, embedding));
   });
 }

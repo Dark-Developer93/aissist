@@ -47,6 +47,7 @@ import {
   toTimeInputValue,
 } from "@/utils";
 import { cn } from "@/lib/utils";
+import AssigneePicker from "@/components/orgs/AssigneePicker";
 import { isNeonDataBackend } from "@/lib/data/backend";
 import type {
   LabelDto,
@@ -523,6 +524,22 @@ function AddTaskDialogBody({
               </SelectContent>
             </Select>
           </MetaRow>
+
+          {"assigneeId" in editedData || isNeonDataBackend() ? (
+            <AssigneePicker
+              value={
+                "assigneeId" in editedData
+                  ? (editedData as TodoDto).assigneeId ?? null
+                  : null
+              }
+              onChange={(assigneeId) =>
+                setEditedData({
+                  ...(editedData as TodoDto),
+                  assigneeId,
+                } as TodoItem)
+              }
+            />
+          ) : null}
         </aside>
       </div>
 
@@ -682,6 +699,10 @@ function AddTaskDialogNeon({ data }: { data: TodoItem }) {
   };
 
   const onSave = async (edited: TodoItem) => {
+    const assigneeId =
+      "assigneeId" in edited
+        ? (edited as TodoDto).assigneeId ?? null
+        : undefined;
     await updateTodo.mutateAsync({
       taskId: _id,
       taskName: edited.taskName,
@@ -690,6 +711,7 @@ function AddTaskDialogNeon({ data }: { data: TodoItem }) {
       dueDate: edited.dueDate,
       projectId: String(edited.projectId),
       labelId: String(edited.labelId),
+      ...(assigneeId !== undefined ? { assigneeId } : {}),
     });
     toast({
       title: "Task updated",

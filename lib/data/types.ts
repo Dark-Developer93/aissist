@@ -9,6 +9,8 @@ export type ProjectDto = {
   _id: string;
   _creationTime: number;
   userId: string | null;
+  orgId?: string | null;
+  createdBy?: string | null;
   name: string;
   type: OwnerType;
 };
@@ -17,6 +19,8 @@ export type LabelDto = {
   _id: string;
   _creationTime: number;
   userId: string | null;
+  orgId?: string | null;
+  createdBy?: string | null;
   name: string;
   type: OwnerType;
 };
@@ -25,6 +29,9 @@ export type TodoDto = {
   _id: string;
   _creationTime: number;
   userId: string;
+  orgId?: string | null;
+  createdBy?: string | null;
+  assigneeId?: string | null;
   projectId: string;
   labelId: string;
   taskName: string;
@@ -39,6 +46,9 @@ export type SubTodoDto = {
   _id: string;
   _creationTime: number;
   userId: string;
+  orgId?: string | null;
+  createdBy?: string | null;
+  assigneeId?: string | null;
   projectId: string;
   labelId: string;
   parentId: string;
@@ -57,6 +67,7 @@ export type CreateTodoInput = {
   projectId: string;
   labelId: string;
   embedding?: number[] | null;
+  assigneeId?: string | null;
 };
 
 export type UpdateTodoInput = {
@@ -67,6 +78,7 @@ export type UpdateTodoInput = {
   dueDate: number;
   projectId: string;
   labelId: string;
+  assigneeId?: string | null;
 };
 
 export type CreateSubTodoInput = CreateTodoInput & {

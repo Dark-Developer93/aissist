@@ -12,6 +12,7 @@ import { parseToolCall, TOOL_DECLARATIONS } from "@/convex/lib/assistant/tools";
 import { dueDateToIsoDate, formatDueDate } from "@/convex/lib/dates";
 import { GeminiCallError, isRateLimitError } from "@/convex/lib/gemini";
 import type { AiFeature } from "@/lib/ai/types";
+import type { AccessContext } from "@/lib/data/access";
 import { createId } from "@/lib/ids";
 import { trackedEmbed, trackedStream } from "@/lib/ai/tracking";
 
@@ -64,24 +65,30 @@ function toContents(messages: ChatRequest["messages"]): Content[] {
 
 async function retrieveTasks(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   query: string,
   options: { feature: AiFeature; turnId: string; limit?: number },
 ) {
   const vector = await trackedEmbed(
     db,
-    { userId, feature: options.feature, turnId: options.turnId },
+    {
+      userId: access.userId,
+      orgId: access.orgId,
+      feature: options.feature,
+      turnId: options.turnId,
+    },
     query,
   );
-  return retrieveTasksByVector(db, userId, vector, { limit: options.limit });
+  return retrieveTasksByVector(db, access, vector, { limit: options.limit });
 }
 
 export async function runAssistant(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   body: ChatRequest,
   send: Send,
 ): Promise<void> {
+  const { userId, orgId } = access;
   const now = Date.now();
   const tz = body.tzOffsetMinutes;
   // Every Gemini call for this question shares one turn id, so the
@@ -103,10 +110,10 @@ export async function runAssistant(
       switch (call.tool) {
         case "list_projects":
           await send({ type: "status", label: "Checking your projects" });
-          return listProjectsAndLabels(db, userId);
+          return listProjectsAndLabels(db, access);
         case "list_tasks":
           await send({ type: "status", label: "Looking through your tasks" });
-          return listTasksForAssistant(db, userId, {
+          return listTasksForAssistant(db, access, {
             scope: call.scope,
             projectId: call.projectId,
             limit: call.limit,
@@ -115,7 +122,7 @@ export async function runAssistant(
           });
         case "search_tasks": {
           await send({ type: "status", label: "Searching your tasks" });
-          const docs = await retrieveTasks(db, userId, call.query, {
+          const docs = await retrieveTasks(db, access, call.query, {
             feature: "assistant",
             turnId,
             limit: 8,
@@ -134,7 +141,7 @@ export async function runAssistant(
           };
         }
         case "get_task":
-          return getTaskForAssistant(db, userId, call.target, call.taskId, tz);
+          return getTaskForAssistant(db, access, call.target, call.taskId, tz);
         default: {
           const exhaustive: never = call;
           return { error: `Unknown tool ${JSON.stringify(exhaustive)}` };
@@ -146,7 +153,7 @@ export async function runAssistant(
         error: `At most ${MAX_PROPOSALS_PER_TURN} changes per message. Ask the user to confirm these first.`,
       };
     }
-    const preview = await previewProposal(db, userId, parsed.proposal, tz);
+    const preview = await previewProposal(db, access, parsed.proposal, tz);
     if (!preview.ok) return { error: preview.error };
     proposals += 1;
     await send({
@@ -163,7 +170,7 @@ export async function runAssistant(
     // eslint-disable-next-line no-await-in-loop
     const { parts, text } = await trackedStream(
       db,
-      { userId, feature: "assistant", turnId },
+      { userId, orgId, feature: "assistant", turnId },
       {
         contents,
         config: {
@@ -208,15 +215,16 @@ export async function runAssistant(
 
 export async function runAsk(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   body: ChatRequest,
   send: Send,
 ): Promise<void> {
+  const { userId, orgId } = access;
   const tz = body.tzOffsetMinutes;
   const question = body.messages[body.messages.length - 1].text.trim();
   const turnId = createId("turn");
   await send({ type: "status", label: "Searching your tasks" });
-  const docs = await retrieveTasks(db, userId, question, {
+  const docs = await retrieveTasks(db, access, question, {
     feature: "ask",
     turnId,
   });
@@ -245,7 +253,7 @@ export async function runAsk(
   const history = toContents(body.messages.slice(0, -1));
   const { text } = await trackedStream(
     db,
-    { userId, feature: "ask", turnId },
+    { userId, orgId, feature: "ask", turnId },
     {
       contents: [
         ...history,

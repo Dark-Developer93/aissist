@@ -1,10 +1,15 @@
 import { createCapturedTasks } from "@/lib/data/assistant";
-import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
+import {
+  withAuthedWorkspace,
+  jsonOk,
+  jsonError,
+  readJsonBody,
+} from "@/lib/data/http";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  return withAuthedDb(request, async (db, userId) => {
+  return withAuthedWorkspace(request, async (db, access) => {
     const body = await readJsonBody<{
       tasks?: Array<{
         title: string;
@@ -15,6 +20,6 @@ export async function POST(request: Request) {
       }>;
     }>(request);
     if (!body.tasks) return jsonError("Missing tasks", 400);
-    return jsonOk(await createCapturedTasks(db, userId, body.tasks));
+    return jsonOk(await createCapturedTasks(db, access, body.tasks));
   });
 }

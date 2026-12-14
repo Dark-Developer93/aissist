@@ -2,7 +2,13 @@ import { and, eq } from "drizzle-orm";
 
 import { todos } from "@/db/schema";
 import { assertAiCallAllowed } from "@/lib/data/aiCalls";
-import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
+import { workspaceTodoFilter } from "@/lib/data/access";
+import {
+  withAuthedWorkspace,
+  jsonOk,
+  jsonError,
+  readJsonBody,
+} from "@/lib/data/http";
 import { applyPlanOrder } from "@/lib/data/todos";
 import { trackedGenerateText } from "@/lib/ai/tracking";
 import {
@@ -32,7 +38,7 @@ function extractJson(text: string): unknown {
 }
 
 export async function POST(request: Request) {
-  return withAuthedDb(request, async (db, userId) => {
+  return withAuthedWorkspace(request, async (db, access) => {
     const body = await readJsonBody<{
       tzOffsetMinutes?: number;
       limit?: number;
@@ -49,7 +55,7 @@ export async function POST(request: Request) {
     const openRows = await db
       .select()
       .from(todos)
-      .where(and(eq(todos.userId, userId), eq(todos.isCompleted, false)));
+      .where(and(workspaceTodoFilter(access), eq(todos.isCompleted, false)));
 
     const open = openRows.map((row) => ({
       id: row.id,
@@ -81,10 +87,10 @@ export async function POST(request: Request) {
         // Rate limit + monthly quota, same best-effort fallback as a
         // Gemini outage: the deterministic plan still returns, just
         // without the AI-written note.
-        await assertAiCallAllowed(db, userId);
+        await assertAiCallAllowed(db, access.userId, { orgId: access.orgId });
         const { text } = await trackedGenerateText(
           db,
-          { userId, feature: "plan_day" },
+          { userId: access.userId, feature: "plan_day", orgId: access.orgId },
           {
             contents: `Order these tasks for today as JSON {"order":["id"...],"note":"..."}.\n${JSON.stringify(
               plan.items.map((i) => ({ id: i.id, title: i.title })),
@@ -109,12 +115,12 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  return withAuthedDb(request, async (db, userId) => {
+  return withAuthedWorkspace(request, async (db, access) => {
     const body = await readJsonBody<{ orderedIds?: string[] }>(request);
     if (!Array.isArray(body.orderedIds)) {
       return jsonError("orderedIds required", 400);
     }
-    await applyPlanOrder(db, userId, body.orderedIds);
+    await applyPlanOrder(db, access, body.orderedIds);
     return jsonOk({ ok: true as const });
   });
 }

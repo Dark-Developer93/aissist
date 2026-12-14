@@ -5,6 +5,11 @@ import { RateLimitedError } from "@/lib/data/aiCalls";
 import { DailyFreeLimitError, FreeTierBusyError } from "@/lib/ai/freeTier";
 import { QuotaExceededError } from "@/lib/ai/quota";
 import { UnauthorizedError } from "@/lib/auth-errors";
+import {
+  AccessDeniedError,
+  requireAccess,
+  type AccessContext,
+} from "@/lib/data/access";
 import { ensureSystemDefaults } from "@/lib/data/system";
 import { requireUser } from "@/lib/require-user";
 
@@ -13,6 +18,24 @@ export type AuthedHandler = (
   userId: string,
   request: Request,
 ) => Promise<Response>;
+
+export type AuthedWorkspaceHandler = (
+  db: AppDb,
+  access: AccessContext,
+  request: Request,
+) => Promise<Response>;
+
+/** Workspace org id from header or query (personal when absent). */
+export function parseWorkspaceOrgId(request: Request): string | null {
+  const header = request.headers.get("x-workspace-org-id")?.trim();
+  if (header) return header;
+  try {
+    const q = new URL(request.url).searchParams.get("orgId")?.trim();
+    return q || null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * JSON body shape shared with the Convex AI HTTP actions' `AiErrorBody`
@@ -49,6 +72,12 @@ export async function withAuthedDb(
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (error instanceof AccessDeniedError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
     }
     if (error instanceof QuotaExceededError) {
       return aiErrorResponse("quota_exceeded", error.message, 402, {
@@ -88,6 +117,21 @@ export async function withAuthedDb(
     console.error(error);
     return NextResponse.json({ error: message }, { status: 500 });
   }
+}
+
+/**
+ * Auth + workspace scope via `X-Workspace-Org-Id` / `?orgId=` + `requireAccess`.
+ * Personal workspace when org id is absent.
+ */
+export async function withAuthedWorkspace(
+  request: Request,
+  handler: AuthedWorkspaceHandler,
+): Promise<Response> {
+  return withAuthedDb(request, async (db, userId, req) => {
+    const orgId = parseWorkspaceOrgId(req);
+    const access = await requireAccess(db, userId, orgId);
+    return handler(db, access, req);
+  });
 }
 
 export function jsonOk<T>(data: T, init?: ResponseInit) {

@@ -13,6 +13,7 @@ import UserProfile from "@/components/user-profile/UserProfile";
 import SearchForm from "@/components/nav/SearchForm";
 import PrimaryNavList from "@/components/nav/PrimaryNavList";
 import ProjectsNavLink from "@/components/nav/ProjectsNavLink";
+import WorkspaceSwitcher from "@/components/nav/WorkspaceSwitcher";
 
 const MobileNav = ({
   navTitle = "",
@@ -46,6 +47,7 @@ const MobileNav = ({
           <div className="flex flex-1 flex-col overflow-y-auto px-3 py-4 text-sm">
             <AddTaskNavButton onAfterClick={() => setOpen(false)} />
             <p className="mb-2 px-3 text-eyebrow">Workspace</p>
+            <WorkspaceSwitcher />
             <nav className="grid gap-0.5" aria-label="Primary">
               <PrimaryNavList closeOnNavigate />
               <ProjectsNavLink closeOnNavigate />

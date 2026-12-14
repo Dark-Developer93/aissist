@@ -38,6 +38,12 @@ export function middleware(request: NextRequest) {
   const isLoggedInArea = pathname.startsWith("/loggedin");
   const isAdminArea = pathname.startsWith("/admin");
   const isAuthPage = AUTH_PATHS.has(pathname);
+  const isInvitePage = pathname.startsWith("/invite/");
+
+  // Invite pages are public (preview + accept-after-login).
+  if (isInvitePage) {
+    return NextResponse.next();
+  }
 
   if (!isLoggedInArea && !isAdminArea && !isAuthPage) {
     return NextResponse.next();
@@ -52,6 +58,10 @@ export function middleware(request: NextRequest) {
   }
 
   if (isAuthPage && signedIn && pathname !== "/auth/verify") {
+    const next = request.nextUrl.searchParams.get("next");
+    if (next && next.startsWith("/")) {
+      return NextResponse.redirect(new URL(next, request.url));
+    }
     return NextResponse.redirect(new URL("/loggedin/start", request.url));
   }
 
@@ -61,6 +71,7 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     "/loggedin/:path*",
+    "/invite/:path*",
     "/admin",
     "/admin/:path*",
     "/auth/login",

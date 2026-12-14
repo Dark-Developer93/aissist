@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { user } from "./auth";
+import { orgs } from "./orgs";
 
 /** Port of Convex projects / labels / todos / AI tables to Postgres. */
 
@@ -54,6 +55,11 @@ export const projects = pgTable(
   {
     id: text("id").primaryKey(),
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    /** Null = personal workspace; set = shared org project. */
+    orgId: text("org_id").references(() => orgs.id, { onDelete: "cascade" }),
+    createdBy: text("created_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
     name: text("name").notNull(),
     type: ownerTypeEnum("type").notNull().default("user"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -63,7 +69,10 @@ export const projects = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("projects_user_id_idx").on(table.userId)],
+  (table) => [
+    index("projects_user_id_idx").on(table.userId),
+    index("projects_org_id_idx").on(table.orgId),
+  ],
 );
 
 export const labels = pgTable(
@@ -71,6 +80,10 @@ export const labels = pgTable(
   {
     id: text("id").primaryKey(),
     userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    orgId: text("org_id").references(() => orgs.id, { onDelete: "cascade" }),
+    createdBy: text("created_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
     name: text("name").notNull(),
     type: ownerTypeEnum("type").notNull().default("user"),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -80,7 +93,10 @@ export const labels = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [index("labels_user_id_idx").on(table.userId)],
+  (table) => [
+    index("labels_user_id_idx").on(table.userId),
+    index("labels_org_id_idx").on(table.orgId),
+  ],
 );
 
 export const todos = pgTable(
@@ -90,6 +106,13 @@ export const todos = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    orgId: text("org_id").references(() => orgs.id, { onDelete: "cascade" }),
+    createdBy: text("created_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    assigneeId: text("assignee_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
     projectId: text("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "restrict" }),
@@ -113,6 +136,8 @@ export const todos = pgTable(
   },
   (table) => [
     index("todos_user_id_idx").on(table.userId),
+    index("todos_org_id_idx").on(table.orgId),
+    index("todos_assignee_id_idx").on(table.assigneeId),
     index("todos_project_id_idx").on(table.projectId),
     index("todos_due_date_idx").on(table.dueDate),
     index("todos_embedding_cosine_idx")
@@ -128,6 +153,13 @@ export const subTodos = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    orgId: text("org_id").references(() => orgs.id, { onDelete: "cascade" }),
+    createdBy: text("created_by").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    assigneeId: text("assignee_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
     projectId: text("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "restrict" }),
@@ -152,6 +184,8 @@ export const subTodos = pgTable(
   },
   (table) => [
     index("sub_todos_user_id_idx").on(table.userId),
+    index("sub_todos_org_id_idx").on(table.orgId),
+    index("sub_todos_assignee_id_idx").on(table.assigneeId),
     index("sub_todos_parent_id_idx").on(table.parentId),
     index("sub_todos_embedding_cosine_idx")
       .using("hnsw", table.embedding.op("vector_cosine_ops"))
@@ -193,6 +227,11 @@ export const aiCalls = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /**
+     * When set, the call was made in an org workspace and draws from the
+     * org credit pool (not the caller's personal monthly quota).
+     */
+    orgId: text("org_id").references(() => orgs.id, { onDelete: "set null" }),
     feature: aiFeatureEnum("feature").notNull(),
     operation: aiOperationEnum("operation").notNull(),
     model: text("model").notNull(),
@@ -219,6 +258,7 @@ export const aiCalls = pgTable(
   },
   (table) => [
     index("ai_calls_user_id_idx").on(table.userId),
+    index("ai_calls_org_id_idx").on(table.orgId),
     index("ai_calls_created_at_idx").on(table.createdAt),
     index("ai_calls_feature_idx").on(table.feature),
     index("ai_calls_model_idx").on(table.model),
