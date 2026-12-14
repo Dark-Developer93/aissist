@@ -59,7 +59,13 @@ const steps = [
   },
 ];
 
-const stack = ["Next.js 14", "Neon Postgres", "Better Auth", "Gemini", "TypeScript"];
+const stack = [
+  "Next.js 14",
+  "Neon Postgres",
+  "Better Auth",
+  "Gemini",
+  "TypeScript",
+];
 
 export default function LandingPage() {
   return (
