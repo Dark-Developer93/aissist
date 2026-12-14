@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNull } from "drizzle-orm";
 
 import type { AppDb } from "@/db/client";
 import {
@@ -29,6 +29,9 @@ import { createId } from "@/lib/ids";
 import { writeOrgAuditLog } from "./audit";
 import { slugifyOrgName } from "./slug";
 import { createInviteToken, hashInviteToken, inviteExpiresAt } from "./tokens";
+
+/** Seats a new org starts with while there are no paid plans. */
+export const DEFAULT_ORG_SEATS = 5;
 
 export type OrgDto = {
   id: string;
@@ -134,7 +137,7 @@ export async function createOrg(
       name: trimmed,
       slug,
       plan: "team",
-      seats: 1,
+      seats: DEFAULT_ORG_SEATS,
       aiCap: null,
       createdAt: now,
       updatedAt: now,
@@ -164,7 +167,7 @@ export async function createOrg(
     name: trimmed,
     slug,
     plan: "team",
-    seats: 1,
+    seats: DEFAULT_ORG_SEATS,
     aiCap: null,
     role: "owner",
     memberCount: 1,
@@ -235,6 +238,43 @@ export async function listPendingInvites(
   }));
 }
 
+/** Message shown when every seat is taken. */
+export function seatsFullMessage(seats: number): string {
+  return seats === 1
+    ? "This organization's only seat is used. Ask for more seats to invite someone."
+    : `All ${seats} seats are used. Remove a member or ask for more seats.`;
+}
+
+/**
+ * Seats in use: members plus invites still waiting to be accepted
+ * (an open invite holds a seat so the org can't be over-invited).
+ */
+export async function countSeatsInUse(
+  db: AppDb,
+  orgId: string,
+  options: { includePendingInvites: boolean },
+): Promise<number> {
+  const [members] = await db
+    .select({ value: count() })
+    .from(orgMembers)
+    .where(eq(orgMembers.orgId, orgId));
+  let used = Number(members?.value ?? 0);
+  if (options.includePendingInvites) {
+    const [pending] = await db
+      .select({ value: count() })
+      .from(orgInvites)
+      .where(
+        and(
+          eq(orgInvites.orgId, orgId),
+          isNull(orgInvites.acceptedAt),
+          gt(orgInvites.expiresAt, new Date()),
+        ),
+      );
+    used += Number(pending?.value ?? 0);
+  }
+  return used;
+}
+
 export async function createInvite(
   db: AppDb,
   actor: { id: string; email: string },
@@ -274,6 +314,14 @@ export async function createInvite(
     if (membership) {
       throw new AccessDeniedError("User is already a member", 409);
     }
+  }
+
+  const seats = access.orgSeats ?? DEFAULT_ORG_SEATS;
+  const used = await countSeatsInUse(db, orgId, {
+    includePendingInvites: true,
+  });
+  if (used >= seats) {
+    throw new AccessDeniedError(seatsFullMessage(seats), 409);
   }
 
   const token = createInviteToken();
@@ -378,6 +426,22 @@ export async function acceptInvite(
       and(eq(orgMembers.orgId, invite.orgId), eq(orgMembers.userId, actor.id)),
     )
     .limit(1);
+
+  if (!existing) {
+    // The invite held a seat, but an admin may have lowered the count since.
+    const [org] = await db
+      .select({ seats: orgs.seats })
+      .from(orgs)
+      .where(eq(orgs.id, invite.orgId))
+      .limit(1);
+    const seats = org?.seats ?? DEFAULT_ORG_SEATS;
+    const members = await countSeatsInUse(db, invite.orgId, {
+      includePendingInvites: false,
+    });
+    if (members >= seats) {
+      throw new AccessDeniedError(seatsFullMessage(seats), 409);
+    }
+  }
 
   await db.transaction(async (tx) => {
     // Claim the invite first; only one accept can win it.
