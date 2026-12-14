@@ -7,7 +7,8 @@ import { eq } from "drizzle-orm";
 import { getDb, hasDatabaseUrl, isBuildTime } from "@/db/client";
 import * as schema from "@/db/schema";
 import { isBootstrapAdminEmail } from "@/lib/admin/emails";
-import { queueAuthEmail } from "@/lib/email";
+import { deliverAuthEmail } from "@/lib/email";
+import { sendRequiredAuthEmail } from "@/lib/email/required";
 import { withOnboardingCallback } from "@/lib/email/verifyUrl";
 import { ensureSystemDefaults } from "@/lib/data/system";
 
@@ -61,7 +62,7 @@ export const auth = betterAuth({
     requireEmailVerification: true,
     minPasswordLength: 8,
     sendResetPassword: async ({ user, url }) => {
-      queueAuthEmail({
+      await sendRequiredAuthEmail({
         to: user.email,
         templateName: "resetPassword",
         variables: { name: user.name, url },
@@ -72,7 +73,7 @@ export const auth = betterAuth({
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
-      queueAuthEmail({
+      await sendRequiredAuthEmail({
         to: user.email,
         templateName: "verifyEmail",
         variables: { name: user.name, url: withOnboardingCallback(url) },
@@ -87,14 +88,19 @@ export const auth = betterAuth({
         // eslint-disable-next-line no-console -- non-fatal seed
         console.error("ensureSystemDefaults after verify failed", error);
       }
-      queueAuthEmail({
-        to: user.email,
-        templateName: "welcome",
-        variables: {
-          name: user.name,
-          url: `${appUrl()}/loggedin/start`,
-        },
-      });
+      // Welcome is nice-to-have: wait for it, but never fail verification.
+      try {
+        await deliverAuthEmail({
+          to: user.email,
+          templateName: "welcome",
+          variables: {
+            name: user.name,
+            url: `${appUrl()}/loggedin/start`,
+          },
+        });
+      } catch {
+        // Already logged by deliverAuthEmail.
+      }
     },
   },
   rateLimit: {
