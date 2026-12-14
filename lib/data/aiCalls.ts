@@ -2,12 +2,17 @@ import { and, asc, count, eq, gte, sql } from "drizzle-orm";
 
 import type { AppDb } from "@/db/client";
 import { aiCalls, aiUsageMonthly } from "@/db/schema";
+import { GENERATION_MODEL } from "@/convex/lib/gemini";
 import {
   assertWithinMonthlyQuota,
   hasMonthlyCreditsRemaining,
   monthKey,
 } from "@/lib/ai/quota";
 import type { AiCallRecord } from "@/lib/ai/types";
+import {
+  assertFreeTierAllowed,
+  canAttemptFreeTier,
+} from "@/lib/data/freeTierGuard";
 import { createId } from "@/lib/ids";
 import {
   AI_GENERATIONS_PER_MINUTE,
@@ -15,6 +20,12 @@ import {
   shouldRateLimit,
   retryAfterSeconds,
 } from "@/convex/lib/rateLimit";
+
+export type AiCallGateOptions = {
+  now?: Date;
+  /** Gemini model the upcoming call will hit (defaults to generation model). */
+  model?: string;
+};
 
 /**
  * Inserts the `ai_calls` row and increments the caller's current-month
@@ -127,34 +138,49 @@ export async function assertNotRateLimited(
 }
 
 /**
- * Full gate for a user-initiated AI call: the existing per-minute rate
- * limit, then the Phase 4 monthly credit quota. Throws `RateLimitedError`
- * or `QuotaExceededError` (see `lib/ai/quota.ts`) — callers map those to
- * 429 / 402 responses (see `lib/data/http.ts`).
+ * Full gate for a user-initiated AI call on the Neon path:
+ * 1. per-user per-minute rate limit
+ * 2. Free Google tier guards (global RPM/RPD + Free-user daily share)
+ * 3. monthly credit quota
+ *
+ * Convex preview does not call this (rate-limit only there — free-tier
+ * guards are a Neon no-op counterpart, not ported).
+ *
+ * Throws `RateLimitedError`, `FreeTierBusyError`, `DailyFreeLimitError`,
+ * or `QuotaExceededError` — see `lib/data/http.ts` for status mapping.
  */
 export async function assertAiCallAllowed(
   db: AppDb,
   userId: string,
-  now: Date = new Date(),
+  options: AiCallGateOptions | Date = {},
 ): Promise<void> {
+  const normalized = options instanceof Date ? { now: options } : options ?? {};
+  const now = normalized.now ?? new Date();
+  const model = normalized.model ?? GENERATION_MODEL;
+
   await assertNotRateLimited(db, userId);
+  await assertFreeTierAllowed(db, userId, model, now);
   await assertWithinMonthlyQuota(db, userId, now);
 }
 
 /**
  * Soft gate for best-effort AI calls (embeddings on task create/rename,
- * the backfill cron): true when neither the per-minute budget nor the
- * monthly credit quota is exhausted. Never throws — callers skip the AI
- * call and move on when this is false, same as the existing rate-limit
- * soft-skip behavior.
+ * the backfill cron): true when neither the per-minute budget, free-tier
+ * guards, nor the monthly credit quota is exhausted. Never throws —
+ * callers skip the AI call and move on when this is false.
  */
 export async function canAttemptSoftAiCall(
   db: AppDb,
   userId: string,
-  now: Date = new Date(),
+  options: AiCallGateOptions | Date = {},
 ): Promise<boolean> {
+  const normalized = options instanceof Date ? { now: options } : options ?? {};
+  const now = normalized.now ?? new Date();
+  const model = normalized.model ?? GENERATION_MODEL;
+
   const limited = await checkSoftRateLimit(db, userId);
   if (limited) return false;
+  if (!(await canAttemptFreeTier(db, userId, model, now))) return false;
   return hasMonthlyCreditsRemaining(db, userId, now);
 }
 

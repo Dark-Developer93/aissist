@@ -144,6 +144,13 @@ function AiUsageSection() {
         <p className="text-xs text-brand-muted">
           Resets {usage.data.resetsLabel}.
         </p>
+        {usage.data.freeTier?.enabled && usage.data.plan === "free" ? (
+          <p className="text-xs tabular-nums text-brand-muted">
+            {usage.data.freeTier.remainingToday.toLocaleString()} /{" "}
+            {usage.data.freeTier.dailyCap.toLocaleString()} free AI requests
+            left today (resets {usage.data.freeTier.resetsLabel}).
+          </p>
+        ) : null}
       </div>
     </Section>
   );

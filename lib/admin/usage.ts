@@ -4,6 +4,10 @@ import type { AppDb } from "@/db/client";
 import { aiCalls, aiUsageMonthly, user } from "@/db/schema";
 import { formatUsdFromMicro } from "@/lib/admin/stats";
 import { monthKey } from "@/lib/ai/quota";
+import {
+  getAdminFreeTierToday,
+  type AdminFreeTierToday,
+} from "@/lib/data/freeTierGuard";
 
 export type MonthlyUsageBreakdown = {
   month: string;
@@ -38,6 +42,8 @@ export type MonthlyUsageBreakdown = {
     callCount: number;
     users: number;
   };
+  /** Free Google tier: today's Pacific-day requests vs project RPD. */
+  freeTierToday: AdminFreeTierToday;
 };
 
 /**
@@ -121,6 +127,8 @@ export async function getAdminMonthlyUsage(
     { creditsUsed: 0, costMicroUsd: 0, callCount: 0 },
   );
 
+  const freeTierToday = await getAdminFreeTierToday(db, now);
+
   return {
     month,
     byUser,
@@ -143,5 +151,6 @@ export async function getAdminMonthlyUsage(
       costUsd: formatUsdFromMicro(totals.costMicroUsd),
       users: byUser.length,
     },
+    freeTierToday,
   };
 }

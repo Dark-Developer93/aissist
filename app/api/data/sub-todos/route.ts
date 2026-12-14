@@ -5,6 +5,7 @@ import {
   listIncompleteSubTodos,
   listSubTodosByParentId,
 } from "@/lib/data/subTodos";
+import { EMBEDDING_MODEL } from "@/convex/lib/gemini";
 import { trackedEmbed } from "@/lib/ai/tracking";
 import { canAttemptSoftAiCall } from "@/lib/data/aiCalls";
 
@@ -55,7 +56,9 @@ export async function POST(request: Request) {
     // refresh will backfill later.
     let embedding: number[] | undefined;
     if (body.withEmbedding !== false) {
-      const canEmbed = await canAttemptSoftAiCall(db, userId);
+      const canEmbed = await canAttemptSoftAiCall(db, userId, {
+        model: EMBEDDING_MODEL,
+      });
       if (canEmbed) {
         try {
           embedding = await trackedEmbed(

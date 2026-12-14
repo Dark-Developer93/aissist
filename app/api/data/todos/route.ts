@@ -18,6 +18,7 @@ import {
   listTodos,
   listTodosByProjectId,
 } from "@/lib/data/todos";
+import { EMBEDDING_MODEL } from "@/convex/lib/gemini";
 import { trackedEmbed } from "@/lib/ai/tracking";
 import { canAttemptSoftAiCall } from "@/lib/data/aiCalls";
 
@@ -115,7 +116,9 @@ export async function POST(request: Request) {
     // will backfill later.
     let embedding: number[] | undefined;
     if (body.withEmbedding !== false) {
-      const canEmbed = await canAttemptSoftAiCall(db, userId);
+      const canEmbed = await canAttemptSoftAiCall(db, userId, {
+        model: EMBEDDING_MODEL,
+      });
       if (canEmbed) {
         try {
           embedding = await trackedEmbed(

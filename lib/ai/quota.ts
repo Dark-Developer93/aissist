@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 
 import type { AppDb } from "@/db/client";
 import { aiUsageMonthly, user, userPlanEnum } from "@/db/schema";
+import { freeMonthlyCreditsFromDailyCaps } from "@/lib/ai/freeTier";
 
 export type UserPlan = (typeof userPlanEnum.enumValues)[number];
 
@@ -10,9 +11,16 @@ export type UserPlan = (typeof userPlanEnum.enumValues)[number];
  * org/seat model yet (payments are deferred), so every account is treated
  * as 1 seat today — see `creditsLimitForPlan`'s `seats` param for the hook
  * a future org feature would use.
+ *
+ * Free is capped by Google free-tier daily share: PLACEHOLDER flash RPD 250
+ * × 5% = 12 requests/day × 30 = 360 credits ceiling (min 1 credit/call).
+ * We keep Free at 200 so monthly credits stay comfortably under that
+ * envelope while the shared project RPD is still the binding constraint.
  */
+const FREE_MONTHLY_CREDITS = Math.min(200, freeMonthlyCreditsFromDailyCaps());
+
 export const PLAN_MONTHLY_CREDITS: Record<UserPlan, number> = {
-  free: 300,
+  free: FREE_MONTHLY_CREDITS,
   pro: 2500,
   team: 2500,
   business: 5000,

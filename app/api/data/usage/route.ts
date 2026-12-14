@@ -1,5 +1,7 @@
 import { withAuthedDb, jsonOk } from "@/lib/data/http";
+import { formatLocalResetTime } from "@/lib/ai/freeTier";
 import { formatResetDate, getMonthlyUsage } from "@/lib/ai/quota";
+import { getFreeTierUsageForUser } from "@/lib/data/freeTierGuard";
 
 export const runtime = "nodejs";
 
@@ -7,6 +9,7 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   return withAuthedDb(request, async (db, userId) => {
     const usage = await getMonthlyUsage(db, userId);
+    const freeTier = await getFreeTierUsageForUser(db, userId);
     return jsonOk({
       plan: usage.plan,
       month: usage.month,
@@ -15,6 +18,16 @@ export async function GET(request: Request) {
       remaining: usage.remaining,
       resetsAt: usage.resetsAt.toISOString(),
       resetsLabel: formatResetDate(usage.resetsAt),
+      freeTier: {
+        enabled: freeTier.enabled,
+        model: freeTier.model,
+        usedToday: freeTier.usedToday,
+        dailyCap: freeTier.dailyCap,
+        remainingToday: freeTier.remainingToday,
+        resetsAt: freeTier.resetsAt.toISOString(),
+        resetsLabel: formatLocalResetTime(freeTier.resetsAt),
+        pacificDay: freeTier.pacificDay,
+      },
     });
   });
 }

@@ -19,7 +19,7 @@ export default function UsageMeterPreviewPage() {
             </span>
           </div>
           <p className="mt-1.5 text-xs tabular-nums text-brand-ink">
-            186 / 300
+            124 / 200
             <span className="text-brand-muted"> this month</span>
           </p>
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-brand-ink/10">
@@ -31,6 +31,9 @@ export default function UsageMeterPreviewPage() {
           <p className="mt-1.5 text-[11px] leading-relaxed text-brand-muted">
             Resets January 1, 2027.
           </p>
+          <p className="mt-1.5 text-[11px] tabular-nums leading-relaxed text-brand-muted">
+            9 free AI requests left today (resets Dec 15, 12:00 AM)
+          </p>
         </div>
         <div className="rounded-xl border border-brand-ink/10 bg-brand-cream/80 p-3">
           <div className="flex items-center justify-between gap-2">
@@ -39,7 +42,7 @@ export default function UsageMeterPreviewPage() {
             </p>
           </div>
           <p className="mt-1.5 text-xs tabular-nums text-brand-ink">
-            300 / 300
+            200 / 200
             <span className="text-brand-muted"> this month</span>
           </p>
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-brand-ink/10">

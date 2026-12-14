@@ -173,6 +173,70 @@ export function UsagePanel({
           </div>
         </div>
       </div>
+
+      {usage.freeTierToday ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="overflow-x-auto rounded-xl border border-brand-ink/10 bg-brand-paper shadow-sm">
+            <h2 className="border-b border-brand-ink/10 px-3 py-2 font-display text-sm font-semibold">
+              Free tier today ({usage.freeTierToday.pacificDay} Pacific)
+            </h2>
+            <table className="min-w-full text-left text-sm">
+              <thead className="border-b border-brand-ink/10 text-xs uppercase tracking-wide text-brand-muted">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Model</th>
+                  <th className="px-3 py-2 font-medium">Today</th>
+                  <th className="px-3 py-2 font-medium">Guard / RPD</th>
+                </tr>
+              </thead>
+              <tbody>
+                {usage.freeTierToday.byModel.map((row) => (
+                  <tr key={row.model} className="border-b border-brand-ink/5">
+                    <td className="px-3 py-2 font-mono text-xs">{row.model}</td>
+                    <td className="px-3 py-2 tabular-nums">{row.calls}</td>
+                    <td className="px-3 py-2 tabular-nums">
+                      {row.guardLimit} / {row.projectRpd}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-brand-ink/10 bg-brand-paper shadow-sm">
+            <h2 className="border-b border-brand-ink/10 px-3 py-2 font-display text-sm font-semibold">
+              Top users today
+            </h2>
+            <table className="min-w-full text-left text-sm">
+              <thead className="border-b border-brand-ink/10 text-xs uppercase tracking-wide text-brand-muted">
+                <tr>
+                  <th className="px-3 py-2 font-medium">User</th>
+                  <th className="px-3 py-2 font-medium">Calls</th>
+                </tr>
+              </thead>
+              <tbody>
+                {usage.freeTierToday.topUsers.map((row) => (
+                  <tr key={row.userId} className="border-b border-brand-ink/5">
+                    <td className="max-w-[14rem] truncate px-3 py-2">
+                      {row.email}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums">{row.calls}</td>
+                  </tr>
+                ))}
+                {usage.freeTierToday.topUsers.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={2}
+                      className="px-3 py-6 text-center text-brand-muted"
+                    >
+                      No calls today (Pacific).
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

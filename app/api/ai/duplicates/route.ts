@@ -1,3 +1,4 @@
+import { EMBEDDING_MODEL } from "@/convex/lib/gemini";
 import { withAuthedDb, jsonOk, readJsonBody } from "@/lib/data/http";
 import { assertAiCallAllowed } from "@/lib/data/aiCalls";
 import { searchTasksByEmbedding } from "@/lib/data/search";
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
     const title = body.title?.trim() ?? "";
     if (!title) return jsonOk({ severity: "none" as const, hits: [] });
 
-    await assertAiCallAllowed(db, userId);
+    await assertAiCallAllowed(db, userId, { model: EMBEDDING_MODEL });
     const embedding = await trackedEmbed(
       db,
       { userId, feature: "duplicates" },

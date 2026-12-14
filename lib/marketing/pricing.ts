@@ -29,7 +29,7 @@ export const PRICING_TIERS: PricingTier[] = [
     priceYearly: "$0",
     priceMonthly: "$0",
     priceNote: "Forever free",
-    credits: "300 AI credits / month",
+    credits: "200 AI credits / month",
     seats: "1 user",
     features: [
       "5 projects",

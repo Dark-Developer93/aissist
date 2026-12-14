@@ -11,14 +11,16 @@ import {
 
 describe("plan credits", () => {
   it("uses the documented per-plan monthly limits", () => {
-    expect(PLAN_MONTHLY_CREDITS.free).toBe(300);
+    // Free lowered to 200 so monthly credits stay under the free-tier
+    // daily-cap envelope (PLACEHOLDER flash 12/day × 30 = 360).
+    expect(PLAN_MONTHLY_CREDITS.free).toBe(200);
     expect(PLAN_MONTHLY_CREDITS.pro).toBe(2500);
     expect(PLAN_MONTHLY_CREDITS.team).toBe(2500);
     expect(PLAN_MONTHLY_CREDITS.business).toBe(5000);
   });
 
   it("multiplies per-seat plans by seat count", () => {
-    expect(creditsLimitForPlan("free")).toBe(300);
+    expect(creditsLimitForPlan("free")).toBe(200);
     expect(creditsLimitForPlan("team", 3)).toBe(7500);
     expect(creditsLimitForPlan("business", 2)).toBe(10_000);
     expect(creditsLimitForPlan("pro", 0)).toBe(2500);
@@ -43,14 +45,14 @@ describe("QuotaExceededError", () => {
     const error = new QuotaExceededError({
       plan: "free",
       month: "2026-12",
-      creditsUsed: 300,
-      creditsLimit: 300,
+      creditsUsed: 200,
+      creditsLimit: 200,
       remaining: 0,
       resetsAt: new Date("2027-01-01T00:00:00.000Z"),
     });
     expect(error.name).toBe("QuotaExceededError");
-    expect(error.message).toMatch(/300 AI credits/);
+    expect(error.message).toMatch(/200 AI credits/);
     expect(error.message).toMatch(/January/);
-    expect(error.creditsLimit).toBe(300);
+    expect(error.creditsLimit).toBe(200);
   });
 });

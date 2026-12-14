@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { assertRuntimeDatabase, getDb } from "@/db/client";
+import { EMBEDDING_MODEL } from "@/convex/lib/gemini";
 import { trackedEmbed } from "@/lib/ai/tracking";
 import { canAttemptSoftAiCall } from "@/lib/data/aiCalls";
 import {
@@ -36,7 +37,11 @@ export async function GET(request: Request) {
 
     const todoResults = await Promise.allSettled(
       todoRows.map(async (row) => {
-        if (!(await canAttemptSoftAiCall(db, row.userId))) {
+        if (
+          !(await canAttemptSoftAiCall(db, row.userId, {
+            model: EMBEDDING_MODEL,
+          }))
+        ) {
           throw new Error("skipped: rate limit or quota");
         }
         const values = await trackedEmbed(
@@ -49,7 +54,11 @@ export async function GET(request: Request) {
     );
     const subResults = await Promise.allSettled(
       subRows.map(async (row) => {
-        if (!(await canAttemptSoftAiCall(db, row.userId))) {
+        if (
+          !(await canAttemptSoftAiCall(db, row.userId, {
+            model: EMBEDDING_MODEL,
+          }))
+        ) {
           throw new Error("skipped: rate limit or quota");
         }
         const values = await trackedEmbed(

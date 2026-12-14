@@ -262,6 +262,50 @@ export const DEMO_USAGE = {
     callCount: 275,
     users: 2,
   },
+  freeTierToday: {
+    pacificDay: "2026-12-14",
+    resetsAt: "2026-12-15T08:00:00.000Z",
+    byModel: [
+      {
+        model: "gemini-3.8-flash",
+        calls: 42,
+        projectRpd: 250,
+        guardLimit: 225,
+        rpm: 10,
+        rpmGuardLimit: 8,
+      },
+      {
+        model: "gemini-3.5-flash-lite",
+        calls: 3,
+        projectRpd: 1000,
+        guardLimit: 900,
+        rpm: 15,
+        rpmGuardLimit: 12,
+      },
+      {
+        model: "gemini-embedding-001",
+        calls: 88,
+        projectRpd: 1000,
+        guardLimit: 900,
+        rpm: 100,
+        rpmGuardLimit: 80,
+      },
+    ],
+    topUsers: [
+      {
+        userId: "u2",
+        email: "lin@example.com",
+        name: "Lin",
+        calls: 12,
+      },
+      {
+        userId: "u1",
+        email: "ada@example.com",
+        name: "Ada",
+        calls: 9,
+      },
+    ],
+  },
 };
 
 export const DEMO_SETTINGS = {

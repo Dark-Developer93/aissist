@@ -5,7 +5,7 @@ import { PricingSection } from "@/components/marketing/PricingSection";
 export const metadata: Metadata = {
   title: "Pricing · AIssist",
   description:
-    "Free plan with 300 AI credits per month. Pro, Team, and Business coming soon.",
+    "Free plan with 200 AI credits per month. Pro, Team, and Business coming soon.",
 };
 
 export default function PricingPage() {

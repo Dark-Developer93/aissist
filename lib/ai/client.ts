@@ -18,10 +18,10 @@ export function convexSiteUrl(): string {
 }
 
 const FRIENDLY_MESSAGES: Record<AiErrorCode, string> = {
-  rate_limited:
-    "The free Gemini tier is at its per-minute limit. Give it a few seconds and try again.",
+  rate_limited: "AI is busy, try again in a minute",
   quota_exceeded:
     "You've used all your AI credits for this month. They'll refresh next month, or ask an admin to change your plan.",
+  daily_limit: "Daily free AI limit reached, resets later today",
   unavailable: "Gemini is busy right now. Please try again in a moment.",
   bad_request: "That request couldn't be processed.",
   unauthorized: "Your session expired. Refresh the page and sign in again.",
@@ -68,6 +68,21 @@ function codeForStatus(status: number): AiErrorCode {
   return "bad_request";
 }
 
+function formatDailyLimitMessage(resetsAt?: string): string {
+  if (!resetsAt) return FRIENDLY_MESSAGES.daily_limit;
+  const when = new Date(resetsAt);
+  if (Number.isNaN(when.getTime())) return FRIENDLY_MESSAGES.daily_limit;
+  return `Daily free AI limit reached, resets at ${when.toLocaleString(
+    undefined,
+    {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    },
+  )}`;
+}
+
 async function toError(response: Response): Promise<AiRequestError> {
   const retryHeader = Number(response.headers.get("Retry-After"));
   try {
@@ -75,14 +90,19 @@ async function toError(response: Response): Promise<AiRequestError> {
     const code = isErrorCode(body.error?.code)
       ? body.error.code
       : codeForStatus(response.status);
+    const resetsAt = body.error?.resetsAt;
+    const message =
+      code === "daily_limit"
+        ? body.error?.message ?? formatDailyLimitMessage(resetsAt)
+        : body.error?.message;
     return new AiRequestError(
       code,
-      body.error?.message,
+      message,
       body.error?.retryAfterSeconds ??
         (Number.isFinite(retryHeader) && retryHeader > 0
           ? retryHeader
           : undefined),
-      body.error?.resetsAt,
+      resetsAt,
     );
   } catch {
     return new AiRequestError(codeForStatus(response.status));

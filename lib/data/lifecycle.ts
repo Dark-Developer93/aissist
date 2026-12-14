@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 
 import type { AppDb } from "@/db/client";
 import { subTodos, todos } from "@/db/schema";
+import { EMBEDDING_MODEL } from "@/convex/lib/gemini";
 import { canAttemptSoftAiCall } from "@/lib/data/aiCalls";
 import { trackedEmbed } from "@/lib/ai/tracking";
 
@@ -52,7 +53,9 @@ export async function refreshTitleEmbedding(
   id: string,
   title: string,
 ): Promise<"embedded" | "skipped" | "failed"> {
-  const canEmbed = await canAttemptSoftAiCall(db, userId);
+  const canEmbed = await canAttemptSoftAiCall(db, userId, {
+    model: EMBEDDING_MODEL,
+  });
   if (!canEmbed) return "skipped";
   try {
     const values = await trackedEmbed(

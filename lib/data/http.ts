@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertRuntimeDatabase, getDb, type AppDb } from "@/db/client";
 import { RateLimitedError } from "@/lib/data/aiCalls";
+import { DailyFreeLimitError, FreeTierBusyError } from "@/lib/ai/freeTier";
 import { QuotaExceededError } from "@/lib/ai/quota";
 import { UnauthorizedError } from "@/lib/auth-errors";
 import { ensureSystemDefaults } from "@/lib/data/system";
@@ -55,6 +56,20 @@ export async function withAuthedDb(
         creditsUsed: error.creditsUsed,
         creditsLimit: error.creditsLimit,
       });
+    }
+    if (error instanceof DailyFreeLimitError) {
+      return aiErrorResponse("daily_limit", error.message, 429, {
+        resetsAt: error.resetsAt.toISOString(),
+      });
+    }
+    if (error instanceof FreeTierBusyError) {
+      return aiErrorResponse(
+        "rate_limited",
+        error.message,
+        429,
+        { retryAfterSeconds: error.retryAfterSeconds },
+        { "Retry-After": String(error.retryAfterSeconds) },
+      );
     }
     if (error instanceof RateLimitedError) {
       return aiErrorResponse(

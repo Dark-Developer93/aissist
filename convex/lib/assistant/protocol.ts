@@ -59,6 +59,7 @@ export interface SourceRef {
 export const AI_ERROR_CODES = [
   "rate_limited",
   "quota_exceeded",
+  "daily_limit",
   "unavailable",
   "bad_request",
   "unauthorized",
@@ -73,7 +74,7 @@ export interface AiErrorBody {
     code: AiErrorCode;
     message: string;
     retryAfterSeconds?: number;
-    /** Set on `quota_exceeded`: ISO date the monthly credit balance resets. */
+    /** Set on `quota_exceeded` / `daily_limit`: ISO instant when the budget resets. */
     resetsAt?: string;
   };
 }

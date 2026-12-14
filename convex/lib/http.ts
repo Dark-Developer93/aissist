@@ -62,6 +62,7 @@ export function jsonResponse(
 const STATUS_BY_CODE: Record<AiErrorCode, number> = {
   rate_limited: 429,
   quota_exceeded: 402,
+  daily_limit: 429,
   unavailable: 503,
   bad_request: 400,
   unauthorized: 401,

@@ -49,6 +49,9 @@ function UsageMeterNeon() {
   }
 
   const exhausted = data.remaining <= 0;
+  const { freeTier } = data;
+  const showDaily =
+    freeTier?.enabled === true && data.plan === "free" && freeTier.dailyCap > 0;
 
   return (
     <div className="rounded-xl border border-brand-ink/10 bg-brand-cream/80 p-3">
@@ -79,6 +82,16 @@ function UsageMeterNeon() {
           ? `Out of credits. Resets ${data.resetsLabel}.`
           : `Resets ${data.resetsLabel}.`}
       </p>
+      {showDaily ? (
+        <p className="mt-1.5 text-[11px] tabular-nums leading-relaxed text-brand-muted">
+          {freeTier.remainingToday.toLocaleString()} free AI request
+          {freeTier.remainingToday === 1 ? "" : "s"} left today
+          <span className="text-brand-muted/80">
+            {" "}
+            (resets {freeTier.resetsLabel})
+          </span>
+        </p>
+      ) : null}
     </div>
   );
 }

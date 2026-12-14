@@ -219,6 +219,16 @@ export const neonApi = {
         remaining: number;
         resetsAt: string;
         resetsLabel: string;
+        freeTier?: {
+          enabled: boolean;
+          model: string;
+          usedToday: number;
+          dailyCap: number;
+          remainingToday: number;
+          resetsAt: string;
+          resetsLabel: string;
+          pacificDay: string;
+        };
       }>("/api/data/usage"),
   },
   search: {
