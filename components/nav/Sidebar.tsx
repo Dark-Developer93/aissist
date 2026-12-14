@@ -8,6 +8,7 @@ import UserProfile from "@/components/user-profile/UserProfile";
 import PrimaryNavList from "./PrimaryNavList";
 import ProjectsNavLink from "./ProjectsNavLink";
 import UsageMeter from "./UsageMeter";
+import WorkspaceSwitcher from "./WorkspaceSwitcher";
 
 const Sidebar = () => {
   return (
@@ -20,6 +21,7 @@ const Sidebar = () => {
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4 lg:px-4">
         <AddTaskNavButton />
         <p className="mb-2 px-3 text-eyebrow">Workspace</p>
+        <WorkspaceSwitcher />
         <nav className="grid gap-0.5 text-sm" aria-label="Primary">
           <PrimaryNavList />
           <ProjectsNavLink />

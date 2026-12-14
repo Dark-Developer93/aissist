@@ -6,11 +6,12 @@ import {
 } from "@/convex/lib/assistant/proposal";
 import { isSaneDueDate } from "@/convex/lib/dates";
 
+import type { AccessContext } from "./access";
 import {
-  getOwnedSubTodo,
-  getOwnedTodo,
-  getReadableLabel,
-  getReadableProject,
+  getAccessibleLabel,
+  getAccessibleProject,
+  getAccessibleSubTodo,
+  getAccessibleTodo,
 } from "./ownership";
 import {
   createSubTodo,
@@ -74,7 +75,7 @@ async function defaults(db: AppDb) {
 /** Apply a confirmed assistant proposal against Neon. */
 export async function applyProposal(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   proposal: Proposal,
 ): Promise<ApplyResult> {
   switch (proposal.action) {
@@ -85,13 +86,13 @@ export async function applyProposal(
       const projectId = proposal.projectId ?? fallback.project.id;
       const labelId = proposal.labelId ?? fallback.label.id;
       const [project, label] = await Promise.all([
-        getReadableProject(db, projectId, userId),
-        getReadableLabel(db, labelId, userId),
+        getAccessibleProject(db, projectId, access),
+        getAccessibleLabel(db, labelId, access),
       ]);
       if (!project || !label) {
         return { ok: false, error: "Unknown project or label." };
       }
-      const id = await createTodo(db, userId, {
+      const id = await createTodo(db, access, {
         taskName: proposal.title.trim(),
         description: proposal.description,
         dueDate: proposal.dueDate,
@@ -105,9 +106,9 @@ export async function applyProposal(
     case "create_subtask": {
       const invalid = validateFields(proposal);
       if (invalid) return { ok: false, error: invalid };
-      const parent = await getOwnedTodo(db, proposal.parentTaskId, userId);
+      const parent = await getAccessibleTodo(db, proposal.parentTaskId, access);
       if (!parent) return { ok: false, error: "Parent task not found." };
-      const id = await createSubTodo(db, userId, {
+      const id = await createSubTodo(db, access, {
         parentId: parent.id,
         taskName: proposal.title.trim(),
         description: proposal.description,
@@ -123,11 +124,11 @@ export async function applyProposal(
       const invalid = validateFields(proposal.changes);
       if (invalid) return { ok: false, error: invalid };
       if (proposal.target === "task") {
-        const existing = await getOwnedTodo(db, proposal.taskId, userId);
+        const existing = await getAccessibleTodo(db, proposal.taskId, access);
         if (!existing) return { ok: false, error: "Task not found." };
         const projectId = proposal.changes.projectId ?? existing.projectId;
         const labelId = proposal.changes.labelId ?? existing.labelId;
-        const updated = await updateTodo(db, userId, {
+        const updated = await updateTodo(db, access, {
           taskId: existing.id,
           taskName: proposal.changes.title?.trim() ?? existing.taskName,
           description:
@@ -140,9 +141,9 @@ export async function applyProposal(
         if (!updated) return { ok: false, error: "Couldn't update the task." };
         return { ok: true, message: "Changes saved." };
       }
-      const existing = await getOwnedSubTodo(db, proposal.taskId, userId);
+      const existing = await getAccessibleSubTodo(db, proposal.taskId, access);
       if (!existing) return { ok: false, error: "Sub-task not found." };
-      const updated = await updateSubTodo(db, userId, {
+      const updated = await updateSubTodo(db, access, {
         taskId: existing.id,
         parentId: existing.parentId,
         taskName: proposal.changes.title?.trim() ?? existing.taskName,
@@ -161,7 +162,7 @@ export async function applyProposal(
       if (proposal.target === "task") {
         const id = await setTodoCompleted(
           db,
-          userId,
+          access,
           proposal.taskId,
           proposal.completed,
         );
@@ -169,7 +170,7 @@ export async function applyProposal(
       } else {
         const id = await setSubTodoCompleted(
           db,
-          userId,
+          access,
           proposal.taskId,
           proposal.completed,
         );
@@ -182,10 +183,10 @@ export async function applyProposal(
     }
     case "delete_task": {
       if (proposal.target === "task") {
-        const id = await deleteTodo(db, userId, proposal.taskId);
+        const id = await deleteTodo(db, access, proposal.taskId);
         if (!id) return { ok: false, error: "Task not found." };
       } else {
-        const id = await deleteSubTodo(db, userId, proposal.taskId);
+        const id = await deleteSubTodo(db, access, proposal.taskId);
         if (!id) return { ok: false, error: "Sub-task not found." };
       }
       return { ok: true, message: "Deleted." };
@@ -202,7 +203,7 @@ export async function applyProposal(
 
 export async function createCapturedTasks(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   tasks: Array<{
     title: string;
     description?: string;
@@ -223,11 +224,11 @@ export async function createCapturedTasks(
       const invalid = validateFields(task);
       if (invalid) return { ok: false as const, error: invalid };
       const projectId = task.projectId ?? fallback.project.id;
-      const project = await getReadableProject(db, projectId, userId);
+      const project = await getAccessibleProject(db, projectId, access);
       if (!project) {
         return { ok: false as const, error: "Unknown project." };
       }
-      const id = await createTodo(db, userId, {
+      const id = await createTodo(db, access, {
         taskName: task.title.trim(),
         description: task.description,
         dueDate: task.dueDate,

@@ -30,6 +30,7 @@ export function classifyAiError(error: unknown): {
 
 export type CallContext = {
   userId: string;
+  orgId?: string | null;
   feature: AiFeature;
   operation: "generate" | "embed";
 };

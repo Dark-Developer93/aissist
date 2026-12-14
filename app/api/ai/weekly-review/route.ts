@@ -1,4 +1,9 @@
-import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
+import {
+  withAuthedWorkspace,
+  jsonOk,
+  jsonError,
+  readJsonBody,
+} from "@/lib/data/http";
 import { assertAiCallAllowed } from "@/lib/data/aiCalls";
 import { listProjects } from "@/lib/data/projects";
 import { listTodos } from "@/lib/data/todos";
@@ -13,7 +18,7 @@ import { isValidTzOffset } from "@/convex/lib/dates";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  return withAuthedDb(request, async (db, userId) => {
+  return withAuthedWorkspace(request, async (db, access) => {
     const body = await readJsonBody<{
       tzOffsetMinutes?: number;
       useAi?: boolean;
@@ -27,8 +32,8 @@ export async function POST(request: Request) {
     }
 
     const [todos, projects] = await Promise.all([
-      listTodos(db, userId),
-      listProjects(db, userId),
+      listTodos(db, access),
+      listProjects(db, access),
     ]);
     const projectNames = new Map(projects.map((p) => [p._id, p.name]));
     const reviewTasks = todos.map((t) => ({
@@ -56,10 +61,14 @@ export async function POST(request: Request) {
         // Rate limit + monthly quota, same best-effort fallback as a
         // Gemini outage: the deterministic review still returns, just
         // without the AI-written summary/suggestions.
-        await assertAiCallAllowed(db, userId);
+        await assertAiCallAllowed(db, access.userId, { orgId: access.orgId });
         const { text } = await trackedGenerateText(
           db,
-          { userId, feature: "weekly_review" },
+          {
+            userId: access.userId,
+            feature: "weekly_review",
+            orgId: access.orgId,
+          },
           {
             contents: [
               "You help with a weekly task review.",

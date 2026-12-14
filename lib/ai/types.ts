@@ -16,6 +16,8 @@ export type AiCallStatus = "success" | "rate_limited" | "error";
 
 export type AiCallRecord = {
   userId: string;
+  /** When set, credits draw from the org pool instead of personal quota. */
+  orgId?: string | null;
   feature: AiFeature;
   operation: "generate" | "embed";
   model: string;

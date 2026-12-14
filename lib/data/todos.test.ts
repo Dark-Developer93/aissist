@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppDb } from "@/db/client";
+import type { AccessContext } from "./access";
 
 const mockSelect = vi.fn();
 const mockInsert = vi.fn();
@@ -16,14 +17,35 @@ function makeDb(): AppDb {
   } as unknown as AppDb;
 }
 
+const personal: AccessContext = {
+  userId: "u1",
+  orgId: null,
+  role: null,
+  orgName: null,
+  orgPlan: null,
+  orgSeats: null,
+  orgAiCap: null,
+  memberAiCap: null,
+};
+
+const outsider: AccessContext = {
+  ...personal,
+  userId: "u2",
+};
+
 vi.mock("./ownership", () => ({
-  getOwnedTodo: vi.fn(async (_db: unknown, taskId: string, userId: string) =>
-    taskId === "todo1" && userId === "u1"
-      ? { id: "todo1", userId: "u1" }
-      : null,
+  getAccessibleTodo: vi.fn(
+    async (_db: unknown, taskId: string, access: AccessContext) =>
+      taskId === "todo1" && access.userId === "u1"
+        ? { id: "todo1", userId: "u1", orgId: null }
+        : null,
   ),
-  getReadableProject: vi.fn(async () => ({ id: "p1" })),
-  getReadableLabel: vi.fn(async () => ({ id: "l1" })),
+  getAccessibleProject: vi.fn(async () => ({ id: "p1" })),
+  getAccessibleLabel: vi.fn(async () => ({ id: "l1" })),
+}));
+
+vi.mock("./lifecycle", () => ({
+  deleteOwnedSubTodosForParent: vi.fn(async () => 0),
 }));
 
 describe("todos data layer (mocked)", () => {
@@ -36,7 +58,7 @@ describe("todos data layer (mocked)", () => {
     mockInsert.mockReturnValue({ values });
 
     const { createTodo } = await import("./todos");
-    const id = await createTodo(makeDb(), "u1", {
+    const id = await createTodo(makeDb(), personal, {
       taskName: "Ship phase 2",
       priority: 2,
       dueDate: Date.now(),
@@ -49,20 +71,20 @@ describe("todos data layer (mocked)", () => {
     expect(values).toHaveBeenCalled();
   });
 
-  it("deleteTodo returns null when not owned", async () => {
+  it("deleteTodo returns null when not accessible", async () => {
     const { deleteTodo } = await import("./todos");
-    const result = await deleteTodo(makeDb(), "u2", "todo1");
+    const result = await deleteTodo(makeDb(), outsider, "todo1");
     expect(result).toBeNull();
     expect(mockDelete).not.toHaveBeenCalled();
   });
 
-  it("setTodoCompleted updates owned todos", async () => {
+  it("setTodoCompleted updates accessible todos", async () => {
     const where = vi.fn().mockResolvedValue(undefined);
     const set = vi.fn().mockReturnValue({ where });
     mockUpdate.mockReturnValue({ set });
 
     const { setTodoCompleted } = await import("./todos");
-    const id = await setTodoCompleted(makeDb(), "u1", "todo1", true);
+    const id = await setTodoCompleted(makeDb(), personal, "todo1", true);
     expect(id).toBe("todo1");
     expect(set).toHaveBeenCalledWith(
       expect.objectContaining({ isCompleted: true }),

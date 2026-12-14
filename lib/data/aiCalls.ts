@@ -5,6 +5,7 @@ import { aiCalls, aiUsageMonthly } from "@/db/schema";
 import {
   assertWithinMonthlyQuota,
   hasMonthlyCreditsRemaining,
+  isPersonalAiCall,
   monthKey,
 } from "@/lib/ai/quota";
 import type { AiCallRecord } from "@/lib/ai/types";
@@ -28,13 +29,18 @@ export type AiCallGateOptions = {
    * generation model (flash-lite for Free users when free-tier is on).
    */
   model?: string;
+  /**
+   * When set, monthly credits come from the org pool (plan × seats) instead
+   * of the caller's personal plan. Free-tier / flash-lite guards still run.
+   */
+  orgId?: string | null;
 };
 
 /**
- * Inserts the `ai_calls` row and increments the caller's current-month
- * `ai_usage_monthly` rollup in the same transaction, so the rollup is
- * always exactly as current as the log it's derived from (the
- * `/api/cron/ai-usage` job only backfills/reconciles past months).
+ * Inserts the `ai_calls` row. Personal calls also increment the caller's
+ * current-month `ai_usage_monthly` rollup in the same transaction. Org-
+ * workspace calls only write `ai_calls` (with `orgId`) — the org pool is
+ * aggregated from that log.
  */
 export async function recordAiCall(
   db: AppDb,
@@ -44,11 +50,13 @@ export async function recordAiCall(
   const credits = record.credits ?? 0;
   const costMicroUsd = record.costMicroUsd ?? 0;
   const month = monthKey(now);
+  const orgId = record.orgId ?? null;
 
   await db.transaction(async (tx) => {
     await tx.insert(aiCalls).values({
       id: createId("aicall"),
       userId: record.userId,
+      orgId,
       feature: record.feature,
       operation: record.operation,
       model: record.model,
@@ -62,6 +70,10 @@ export async function recordAiCall(
       costMicroUsd: record.costMicroUsd,
       credits: record.credits,
     });
+
+    if (!isPersonalAiCall(orgId)) {
+      return;
+    }
 
     await tx
       .insert(aiUsageMonthly)
@@ -144,7 +156,7 @@ export async function assertNotRateLimited(
  * Full gate for a user-initiated AI call on the Neon path:
  * 1. per-user per-minute rate limit
  * 2. Free Google tier guards (global RPM/RPD + Free-user daily share)
- * 3. monthly credit quota
+ * 3. monthly credit quota (personal plan, or org pool when `orgId` is set)
  *
  * Convex preview does not call this (rate-limit only there — free-tier
  * guards are a Neon no-op counterpart, not ported).
@@ -163,7 +175,7 @@ export async function assertAiCallAllowed(
 
   await assertNotRateLimited(db, userId);
   await assertFreeTierAllowed(db, userId, model, now);
-  await assertWithinMonthlyQuota(db, userId, now);
+  await assertWithinMonthlyQuota(db, userId, normalized.orgId, now);
 }
 
 /**
@@ -184,7 +196,7 @@ export async function canAttemptSoftAiCall(
   const limited = await checkSoftRateLimit(db, userId);
   if (limited) return false;
   if (!(await canAttemptFreeTier(db, userId, model, now))) return false;
-  return hasMonthlyCreditsRemaining(db, userId, now);
+  return hasMonthlyCreditsRemaining(db, userId, normalized.orgId, now);
 }
 
 export async function listAiCallsForUser(

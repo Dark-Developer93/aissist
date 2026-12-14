@@ -1,8 +1,10 @@
-import { and, cosineDistance, eq, sql } from "drizzle-orm";
+import { and, cosineDistance, sql } from "drizzle-orm";
 
 import type { AppDb } from "@/db/client";
 import { subTodos, todos } from "@/db/schema";
 
+import type { AccessContext } from "./access";
+import { workspaceSubTodoFilter, workspaceTodoFilter } from "./access";
 import { getTodosByIds } from "./todos";
 import type { TodoDto } from "./types";
 
@@ -14,7 +16,7 @@ const RESULT_LIMIT = 16;
  */
 export async function searchTasksByEmbedding(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   embedding: number[],
 ): Promise<TodoDto[]> {
   const distance = cosineDistance(todos.embedding, embedding);
@@ -27,7 +29,9 @@ export async function searchTasksByEmbedding(
         score: sql<number>`1 - (${distance})`,
       })
       .from(todos)
-      .where(and(eq(todos.userId, userId), sql`${todos.embedding} is not null`))
+      .where(
+        and(workspaceTodoFilter(access), sql`${todos.embedding} is not null`),
+      )
       .orderBy(distance)
       .limit(RESULT_LIMIT),
     db
@@ -38,7 +42,7 @@ export async function searchTasksByEmbedding(
       .from(subTodos)
       .where(
         and(
-          eq(subTodos.userId, userId),
+          workspaceSubTodoFilter(access),
           sql`${subTodos.embedding} is not null`,
         ),
       )
@@ -62,5 +66,5 @@ export async function searchTasksByEmbedding(
     .slice(0, RESULT_LIMIT)
     .map(([id]) => id);
 
-  return getTodosByIds(db, userId, rankedIds);
+  return getTodosByIds(db, access, rankedIds);
 }

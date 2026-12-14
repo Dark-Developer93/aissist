@@ -1,4 +1,9 @@
-import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
+import {
+  withAuthedWorkspace,
+  jsonOk,
+  jsonError,
+  readJsonBody,
+} from "@/lib/data/http";
 import { assertAiCallAllowed } from "@/lib/data/aiCalls";
 import { listIncompleteTodosByProjectId, listTodos } from "@/lib/data/todos";
 import { listIncompleteSubTodos } from "@/lib/data/subTodos";
@@ -8,7 +13,7 @@ import { parseSuggestedItems } from "@/convex/lib/suggestParse";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  return withAuthedDb(request, async (db, userId) => {
+  return withAuthedWorkspace(request, async (db, access) => {
     const body = await readJsonBody<{
       mode?: "tasks" | "subtasks";
       projectId?: string;
@@ -16,14 +21,18 @@ export async function POST(request: Request) {
       context?: string;
     }>(request);
 
-    await assertAiCallAllowed(db, userId);
+    await assertAiCallAllowed(db, access.userId, { orgId: access.orgId });
 
     if (body.mode === "subtasks") {
       if (!body.parentId) return jsonError("parentId required", 400);
-      const existing = await listIncompleteSubTodos(db, userId, body.parentId);
+      const existing = await listIncompleteSubTodos(db, access, body.parentId);
       const { text } = await trackedGenerateText(
         db,
-        { userId, feature: "suggest_subtasks" },
+        {
+          userId: access.userId,
+          feature: "suggest_subtasks",
+          orgId: access.orgId,
+        },
         {
           contents: `Suggest missing subtasks. Reply with a markdown JSON fence:\n\`\`\`json\n{"todos":[{"taskName":"...","description":"...","priority":2}]}\n\`\`\`\nParent context: ${body.context ?? ""}\nExisting: ${JSON.stringify(existing.map((t) => t.taskName))}`,
         },
@@ -32,11 +41,11 @@ export async function POST(request: Request) {
     }
 
     const existing = body.projectId
-      ? await listIncompleteTodosByProjectId(db, userId, body.projectId)
-      : await listTodos(db, userId);
+      ? await listIncompleteTodosByProjectId(db, access, body.projectId)
+      : await listTodos(db, access);
     const { text } = await trackedGenerateText(
       db,
-      { userId, feature: "suggest_tasks" },
+      { userId: access.userId, feature: "suggest_tasks", orgId: access.orgId },
       {
         contents: `Suggest missing tasks. Reply with a markdown JSON fence:\n\`\`\`json\n{"todos":[{"taskName":"...","description":"...","priority":2}]}\n\`\`\`\nContext: ${body.context ?? ""}\nExisting: ${JSON.stringify(existing.map((t) => t.taskName).slice(0, 40))}`,
       },

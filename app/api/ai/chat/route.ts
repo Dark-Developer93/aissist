@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { assertAiCallAllowed } from "@/lib/data/aiCalls";
-import { withAuthedDb } from "@/lib/data/http";
+import { withAuthedWorkspace } from "@/lib/data/http";
 
 export const runtime = "nodejs";
 
@@ -10,11 +10,11 @@ export const runtime = "nodejs";
  * Full tool-calling port from Convex HTTP is still pending; clients get a
  * clear SSE error instead of hanging on a missing Convex JWT.
  * Quota/rate-limit are checked first so out-of-credits users get a clear
- * 402/429 via `withAuthedDb` rather than the "not enabled" stub.
+ * 402/429 via `withAuthedWorkspace` rather than the "not enabled" stub.
  */
 export async function POST(request: Request) {
-  return withAuthedDb(request, async (db, userId) => {
-    await assertAiCallAllowed(db, userId);
+  return withAuthedWorkspace(request, async (db, access) => {
+    await assertAiCallAllowed(db, access.userId, { orgId: access.orgId });
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       start(controller) {

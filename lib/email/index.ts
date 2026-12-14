@@ -3,22 +3,34 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { z } from "zod";
 
 import { parseEmailFrom } from "./from";
+import OrgInviteEmail from "./templates/orgInvite";
 import ResetPasswordEmail from "./templates/resetPassword";
 import VerifyEmail from "./templates/verifyEmail";
 import WelcomeEmail from "./templates/welcome";
 
-export type AuthEmailTemplate = "verifyEmail" | "resetPassword" | "welcome";
+export type AuthEmailTemplate =
+  | "verifyEmail"
+  | "resetPassword"
+  | "welcome"
+  | "orgInvite";
 
 type SendAuthEmailProps = {
   to: string;
   templateName: AuthEmailTemplate;
-  variables: { name?: string; url: string };
+  variables: {
+    name?: string;
+    url: string;
+    orgName?: string;
+    inviterName?: string;
+    role?: string;
+  };
 };
 
 const SUBJECTS: Record<AuthEmailTemplate, string> = {
   verifyEmail: "Verify your email — AIssist",
   resetPassword: "Reset your password — AIssist",
   welcome: "Welcome to AIssist",
+  orgInvite: "You're invited to an organization — AIssist",
 };
 
 let transporter: Transporter | null = null;
@@ -58,7 +70,13 @@ export function resetEmailTransporterForTests(): void {
 
 async function renderTemplate(
   templateName: AuthEmailTemplate,
-  variables: { name?: string; url: string },
+  variables: {
+    name?: string;
+    url: string;
+    orgName?: string;
+    inviterName?: string;
+    role?: string;
+  },
 ): Promise<string> {
   switch (templateName) {
     case "verifyEmail":
@@ -67,6 +85,16 @@ async function renderTemplate(
       return render(ResetPasswordEmail(variables));
     case "welcome":
       return render(WelcomeEmail(variables));
+    case "orgInvite":
+      return render(
+        OrgInviteEmail({
+          name: variables.name,
+          url: variables.url,
+          orgName: variables.orgName || "an organization",
+          inviterName: variables.inviterName,
+          role: variables.role || "member",
+        }),
+      );
     default: {
       const exhaustive: never = templateName;
       throw new Error(`Unknown email template: ${exhaustive}`);

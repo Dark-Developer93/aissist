@@ -6,35 +6,42 @@ import { EMBEDDING_MODEL } from "@/convex/lib/gemini";
 import { canAttemptSoftAiCall } from "@/lib/data/aiCalls";
 import { trackedEmbed } from "@/lib/ai/tracking";
 
+import type { AccessContext } from "./access";
+import { workspaceSubTodoFilter } from "./access";
+
 /**
- * Deletes owned sub-todos under a parent task. Prefer this before relying
+ * Deletes accessible sub-todos under a parent task. Prefer this before relying
  * solely on FK cascade so behavior matches Convex taskLifecycle.
  */
 export async function deleteOwnedSubTodosForParent(
   db: AppDb,
   parentId: string,
-  userId: string,
+  access: AccessContext,
 ): Promise<number> {
   const rows = await db
     .select({ id: subTodos.id })
     .from(subTodos)
-    .where(and(eq(subTodos.parentId, parentId), eq(subTodos.userId, userId)));
+    .where(
+      and(eq(subTodos.parentId, parentId), workspaceSubTodoFilter(access)),
+    );
   await Promise.all(
     rows.map((row) => db.delete(subTodos).where(eq(subTodos.id, row.id))),
   );
   return rows.length;
 }
 
-/** Clears owned sub-todos that still point at a project (orphans). */
+/** Clears accessible sub-todos that still point at a project (orphans). */
 export async function deleteOwnedSubTodosForProject(
   db: AppDb,
   projectId: string,
-  userId: string,
+  access: AccessContext,
 ): Promise<number> {
   const rows = await db
     .select({ id: subTodos.id })
     .from(subTodos)
-    .where(and(eq(subTodos.projectId, projectId), eq(subTodos.userId, userId)));
+    .where(
+      and(eq(subTodos.projectId, projectId), workspaceSubTodoFilter(access)),
+    );
   await Promise.all(
     rows.map((row) => db.delete(subTodos).where(eq(subTodos.id, row.id))),
   );
@@ -52,15 +59,17 @@ export async function refreshTitleEmbedding(
   target: "task" | "subtask",
   id: string,
   title: string,
+  orgId?: string | null,
 ): Promise<"embedded" | "skipped" | "failed"> {
   const canEmbed = await canAttemptSoftAiCall(db, userId, {
     model: EMBEDDING_MODEL,
+    orgId,
   });
   if (!canEmbed) return "skipped";
   try {
     const values = await trackedEmbed(
       db,
-      { userId, feature: "embedding" },
+      { userId, feature: "embedding", orgId: orgId ?? undefined },
       title,
     );
     if (target === "task") {

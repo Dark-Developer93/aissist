@@ -314,6 +314,7 @@ export function useUpdateTodoMutation() {
       dueDate: number;
       projectId: string;
       labelId: string;
+      assigneeId?: string | null;
     }) => neonApi.todos.update(taskId, body),
     onSettled: () => {
       invalidateTodoLists(qc).catch(() => undefined);

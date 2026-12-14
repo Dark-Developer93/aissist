@@ -1,4 +1,9 @@
-import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
+import {
+  withAuthedWorkspace,
+  jsonOk,
+  jsonError,
+  readJsonBody,
+} from "@/lib/data/http";
 import { listLabels } from "@/lib/data/labels";
 import { listProjects } from "@/lib/data/projects";
 import { isValidTzOffset } from "@/convex/lib/dates";
@@ -7,7 +12,7 @@ import { parseQuickAdd } from "@/convex/lib/smart/parseQuickAdd";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  return withAuthedDb(request, async (db, userId) => {
+  return withAuthedWorkspace(request, async (db, access) => {
     const body = await readJsonBody<{
       text?: string;
       tzOffsetMinutes?: number;
@@ -23,8 +28,8 @@ export async function POST(request: Request) {
     }
 
     const [projects, labels] = await Promise.all([
-      listProjects(db, userId),
-      listLabels(db, userId),
+      listProjects(db, access),
+      listLabels(db, access),
     ]);
 
     const parsed = parseQuickAdd({

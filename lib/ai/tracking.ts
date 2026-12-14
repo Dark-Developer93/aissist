@@ -57,7 +57,7 @@ async function logOutcome(
 
 export async function trackedGenerateText(
   db: AppDb,
-  who: { userId: string; feature: AiFeature },
+  who: { userId: string; feature: AiFeature; orgId?: string | null },
   request: GenerateRequest,
 ): Promise<{ text: string; meta: GeminiCallMeta }> {
   const startedAt = Date.now();
@@ -86,7 +86,7 @@ export async function trackedGenerateText(
 
 export async function trackedEmbed(
   db: AppDb,
-  who: { userId: string; feature: AiFeature },
+  who: { userId: string; feature: AiFeature; orgId?: string | null },
   text: string,
 ): Promise<number[]> {
   const startedAt = Date.now();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@react-email/render";
 
+import OrgInviteEmail from "../templates/orgInvite";
 import ResetPasswordEmail from "../templates/resetPassword";
 import VerifyEmail from "../templates/verifyEmail";
 import WelcomeEmail from "../templates/welcome";
@@ -32,6 +33,21 @@ describe("auth email templates", () => {
 
     expect(verify).toContain("/brand/wemaad/wemaad-lockup-light.png");
     expect(verify).toContain('alt="WeMaAd"');
+  });
+
+  it("renders org invite email with accept CTA", async () => {
+    const invite = await render(
+      OrgInviteEmail({
+        name: "Abdullah",
+        orgName: "Acme",
+        inviterName: "Sam",
+        role: "member",
+        url: "https://example.com/invite/token",
+      }),
+    );
+    expect(invite).toMatch(/You(&#x27;|')re invited/);
+    expect(invite).toContain("Acme");
+    expect(invite).toContain("Accept invite");
   });
 
   it("includes the AIssist header logo as an absolute PNG URL", async () => {

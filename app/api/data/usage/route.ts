@@ -1,15 +1,15 @@
-import { withAuthedDb, jsonOk } from "@/lib/data/http";
+import { withAuthedWorkspace, jsonOk } from "@/lib/data/http";
 import { formatLocalResetTime } from "@/lib/ai/freeTier";
-import { formatResetDate, getMonthlyUsage } from "@/lib/ai/quota";
+import { formatResetDate, getWorkspaceMonthlyUsage } from "@/lib/ai/quota";
 import { getFreeTierUsageForUser } from "@/lib/data/freeTierGuard";
 
 export const runtime = "nodejs";
 
-/** Current-month AI credit usage for the signed-in user (Neon path). */
+/** Current-month AI credit usage for the active workspace (Neon path). */
 export async function GET(request: Request) {
-  return withAuthedDb(request, async (db, userId) => {
-    const usage = await getMonthlyUsage(db, userId);
-    const freeTier = await getFreeTierUsageForUser(db, userId);
+  return withAuthedWorkspace(request, async (db, access) => {
+    const usage = await getWorkspaceMonthlyUsage(db, access);
+    const freeTier = await getFreeTierUsageForUser(db, access.userId);
     return jsonOk({
       plan: usage.plan,
       month: usage.month,
@@ -28,6 +28,9 @@ export async function GET(request: Request) {
         resetsLabel: formatLocalResetTime(freeTier.resetsAt),
         pacificDay: freeTier.pacificDay,
       },
+      orgId: usage.orgId ?? null,
+      memberCreditsUsed: usage.memberCreditsUsed ?? null,
+      memberCreditsLimit: usage.memberCreditsLimit ?? null,
     });
   });
 }
