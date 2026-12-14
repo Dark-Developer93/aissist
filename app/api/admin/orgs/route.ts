@@ -1,7 +1,7 @@
 import { desc, sql } from "drizzle-orm";
 
 import { withAdminDb } from "@/lib/admin/http";
-import { orgMembers, orgs } from "@/db/schema";
+import { orgs } from "@/db/schema";
 import { jsonOk } from "@/lib/data/http";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +18,11 @@ export async function GET(request: Request) {
         seats: orgs.seats,
         aiCap: orgs.aiCap,
         createdAt: orgs.createdAt,
+        // Qualified names: inside a subquery drizzle prints bare column
+        // names, and a bare "id" would resolve to org_members.id.
         memberCount: sql<number>`(
-          select count(*)::int from ${orgMembers}
-          where ${orgMembers.orgId} = ${orgs.id}
+          select count(*)::int from "org_members"
+          where "org_members"."org_id" = "orgs"."id"
         )`,
       })
       .from(orgs)
