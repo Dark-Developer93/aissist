@@ -31,9 +31,9 @@ const features = [
   },
   {
     icon: RefreshCw,
-    title: "Realtime by default",
+    title: "Always in sync",
     description:
-      "Convex pushes every change to every open tab the instant it happens. No refresh button, because there shouldn't need to be one.",
+      "Your tasks live in Neon Postgres. Changes save the moment you make them, and every tab and device catches up as soon as you come back to it.",
   },
 ];
 
@@ -54,11 +54,11 @@ const steps = [
     step: "03",
     title: "Execute",
     description:
-      "Work your prioritized list. Everything you check off, add, or reorder syncs instantly across every device.",
+      "Work your prioritized list. Everything you check off, add, or reorder stays in sync across every device.",
   },
 ];
 
-const stack = ["Next.js 14", "Convex", "NextAuth", "Gemini", "TypeScript"];
+const stack = ["Next.js 14", "Neon Postgres", "Better Auth", "Gemini", "TypeScript"];
 
 export default function LandingPage() {
   return (
