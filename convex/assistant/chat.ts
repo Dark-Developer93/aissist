@@ -42,7 +42,7 @@ const MAX_TOOL_ROUNDS = 5;
 const STREAM_TIMEOUT_MS = 30_000;
 
 const RATE_LIMIT_MESSAGE =
-  "The free Gemini tier is busy right now. Wait a few seconds and try again.";
+  "The assistant is busy right now. Wait a few seconds and try again.";
 
 function assistantInstruction(now: number, tz: number): string {
   return [
@@ -387,7 +387,7 @@ export const chat = httpAction(async (ctx, request) => {
     return errorResponse(
       request,
       "rate_limited",
-      `You're sending requests faster than the free Gemini tier allows. Try again in ${limited.retryAfterSeconds}s.`,
+      `You're sending requests too quickly. Try again in ${limited.retryAfterSeconds}s.`,
       limited.retryAfterSeconds,
     );
   }

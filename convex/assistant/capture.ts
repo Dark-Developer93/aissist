@@ -140,7 +140,7 @@ export const capture = httpAction(async (ctx, request) => {
     return errorResponse(
       request,
       "rate_limited",
-      `You're sending requests faster than the free Gemini tier allows. Try again in ${limited.retryAfterSeconds}s.`,
+      `You're sending requests too quickly. Try again in ${limited.retryAfterSeconds}s.`,
       limited.retryAfterSeconds,
     );
   }
@@ -197,7 +197,7 @@ export const capture = httpAction(async (ctx, request) => {
       return errorResponse(
         request,
         "rate_limited",
-        "The free Gemini tier is busy right now. Wait a few seconds and try again.",
+        "The assistant is busy right now. Wait a few seconds and try again.",
         30,
       );
     }
