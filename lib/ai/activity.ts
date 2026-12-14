@@ -32,6 +32,7 @@ export type CallContext = {
   userId: string;
   feature: AiFeature;
   operation: "generate" | "embed";
+  turnId?: string;
 };
 
 export type CallOutcome =

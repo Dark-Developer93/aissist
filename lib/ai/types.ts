@@ -28,4 +28,6 @@ export type AiCallRecord = {
   outputTokens?: number;
   costMicroUsd?: number;
   credits?: number;
+  /** Shared by every call made for one user request; see `ai_calls.turn_id`. */
+  turnId?: string;
 };

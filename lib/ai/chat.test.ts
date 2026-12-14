@@ -88,6 +88,26 @@ describe("Neon assistant chat", () => {
     ).toBe(true);
   });
 
+  it("tags every Gemini call of one question with the same turn id", async () => {
+    listTasksForAssistant.mockResolvedValue({ total: 0, tasks: [] });
+    trackedStream
+      .mockResolvedValue({ parts: [{ text: "Ok." }], text: "Ok." })
+      .mockResolvedValueOnce({
+        parts: [{ functionCall: { id: "c1", name: "list_tasks", args: {} } }],
+        text: "",
+      })
+      .mockResolvedValueOnce({ parts: [{ text: "Done." }], text: "Done." });
+
+    await runAssistant(db, "u1", body, async () => undefined);
+    await runAssistant(db, "u1", body, async () => undefined);
+
+    const turnIds = trackedStream.mock.calls.map((call) => call[1].turnId);
+    expect(turnIds[0]).toMatch(/^turn_/);
+    expect(turnIds[1]).toBe(turnIds[0]);
+    // A new question gets a new turn id.
+    expect(turnIds[2]).not.toBe(turnIds[0]);
+  });
+
   it("sends write tools as confirmation cards, never applying them", async () => {
     previewProposal.mockResolvedValue({
       ok: true,

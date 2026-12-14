@@ -31,7 +31,17 @@ async function countCallsSince(
   ];
   if (options.userId) {
     conditions.push(eq(aiCalls.userId, options.userId));
+    // A user's own allowance counts requests, not Gemini calls: the tool
+    // rounds of one Ask AI question share a turn id and count once.
+    const rows = await db
+      .select({
+        value: sql<number>`count(distinct coalesce(${aiCalls.turnId}, ${aiCalls.id}))::int`,
+      })
+      .from(aiCalls)
+      .where(and(...conditions));
+    return Number(rows[0]?.value ?? 0);
   }
+  // Project-wide guards count every call: that's what Gemini rate-limits.
   const rows = await db
     .select({ value: count() })
     .from(aiCalls)

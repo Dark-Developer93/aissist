@@ -61,6 +61,7 @@ export async function recordAiCall(
       outputTokens: record.outputTokens,
       costMicroUsd: record.costMicroUsd,
       credits: record.credits,
+      turnId: record.turnId ?? null,
     });
 
     await tx
