@@ -15,7 +15,7 @@ export default function Footer() {
           <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-brand-muted/80">
             <span>by</span>
             {/* Marketing pages are force-light, so always render the light lockup. */}
-            <WeMaAdMark surface="light" height={14} />
+            <WeMaAdMark surface="light" height={20} />
           </div>
         </div>
         <nav className="flex gap-6">
