@@ -13,8 +13,8 @@ interface AppShellProps {
 
 /**
  * Shared chrome for every authenticated page: cream canvas, ink sidebar,
- * sticky top bar. On desktop the sidebar is locked to the viewport while
- * only the main column scrolls; mobile keeps document scrolling.
+ * sticky top bar. From the lg breakpoint (laptops) the sidebar is locked to the viewport while
+ * only the main column scrolls; phones and tablets use the drawer and document scrolling.
  */
 const AppShell = ({
   children,
@@ -23,9 +23,9 @@ const AppShell = ({
   contentClassName,
 }: AppShellProps) => {
   return (
-    <div className="grid min-h-screen w-full bg-brand-cream md:h-dvh md:grid-cols-[240px_1fr] md:overflow-hidden lg:grid-cols-[272px_1fr]">
+    <div className="grid min-h-screen w-full bg-brand-cream lg:h-dvh lg:grid-cols-[240px_1fr] lg:overflow-hidden xl:grid-cols-[272px_1fr]">
       <Sidebar />
-      <div className="flex min-w-0 flex-col md:min-h-0 md:overflow-y-auto">
+      <div className="flex min-w-0 flex-col lg:min-h-0 lg:overflow-y-auto">
         <MobileNav navTitle={navTitle} navLink={navLink} />
         <main
           className={cn(

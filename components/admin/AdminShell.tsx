@@ -14,7 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import clsx from "clsx";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useTheme } from "next-themes";
 
 import Logo from "@/components/brand/Logo";
@@ -49,6 +49,14 @@ export function AdminShell({ children }: { children: ReactNode }) {
     { href: `${base}/audit`, label: "Audit", icon: ClipboardList },
     { href: `${base}/settings`, label: "Settings", icon: Settings },
   ] as const;
+  const navRef = useRef<HTMLElement>(null);
+
+  // On phones the tab row scrolls sideways; keep the current tab visible.
+  useEffect(() => {
+    navRef.current
+      ?.querySelector<HTMLElement>('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [pathname]);
 
   return (
     <div className="min-h-screen bg-brand-cream text-brand-ink">
@@ -74,6 +82,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <nav
+          ref={navRef}
           className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 pb-2 sm:px-6"
           aria-label="Admin"
         >
