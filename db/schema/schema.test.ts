@@ -18,6 +18,10 @@ describe("drizzle schema", () => {
     expect(schema.aiUsageMonthly).toBeDefined();
     expect(schema.userPreferences).toBeDefined();
     expect(schema.adminAuditLog).toBeDefined();
+    expect(schema.orgs).toBeDefined();
+    expect(schema.orgMembers).toBeDefined();
+    expect(schema.orgInvites).toBeDefined();
+    expect(schema.orgAuditLog).toBeDefined();
   });
 
   it("includes Better Auth admin plugin fields on user and session", () => {

@@ -7,65 +7,73 @@ import { sortByPlanOrder } from "@/convex/lib/smart/planOrder";
 import { groupUpcomingTodos, resolveTodayBounds } from "@/convex/lib/dates";
 import { hasNoDueDate, isHighPriority } from "@/convex/lib/todoFilters";
 
+import type { AccessContext } from "./access";
+import { workspaceTodoFilter } from "./access";
 import { deleteOwnedSubTodosForParent } from "./lifecycle";
 import {
-  getOwnedTodo,
-  getReadableLabel,
-  getReadableProject,
+  getAccessibleLabel,
+  getAccessibleProject,
+  getAccessibleTodo,
 } from "./ownership";
 import { serializeTodo } from "./serialize";
 import type { CreateTodoInput, TodoDto, UpdateTodoInput } from "./types";
 
-export async function listTodos(db: AppDb, userId: string): Promise<TodoDto[]> {
-  const rows = await db.select().from(todos).where(eq(todos.userId, userId));
+export async function listTodos(
+  db: AppDb,
+  access: AccessContext,
+): Promise<TodoDto[]> {
+  const rows = await db.select().from(todos).where(workspaceTodoFilter(access));
   return rows.map(serializeTodo);
 }
 
 export async function listCompletedTodos(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
 ): Promise<TodoDto[]> {
   const rows = await db
     .select()
     .from(todos)
-    .where(and(eq(todos.userId, userId), eq(todos.isCompleted, true)));
+    .where(and(workspaceTodoFilter(access), eq(todos.isCompleted, true)));
   return rows.map(serializeTodo);
 }
 
 export async function listIncompleteTodos(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
 ): Promise<TodoDto[]> {
   const rows = await db
     .select()
     .from(todos)
-    .where(and(eq(todos.userId, userId), eq(todos.isCompleted, false)));
+    .where(and(workspaceTodoFilter(access), eq(todos.isCompleted, false)));
   return rows.map(serializeTodo);
 }
 
-export async function countTodos(db: AppDb, userId: string): Promise<number> {
+export async function countTodos(
+  db: AppDb,
+  access: AccessContext,
+): Promise<number> {
   const rows = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(todos)
-    .where(eq(todos.userId, userId));
+    .where(workspaceTodoFilter(access));
   return rows[0]?.count ?? 0;
 }
 
 export async function listTodosByProjectId(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   projectId: string,
 ): Promise<TodoDto[]> {
   const rows = await db
     .select()
     .from(todos)
-    .where(and(eq(todos.userId, userId), eq(todos.projectId, projectId)));
+    .where(and(workspaceTodoFilter(access), eq(todos.projectId, projectId)));
   return rows.map(serializeTodo);
 }
 
 export async function listCompletedTodosByProjectId(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   projectId: string,
 ): Promise<TodoDto[]> {
   const rows = await db
@@ -73,7 +81,7 @@ export async function listCompletedTodosByProjectId(
     .from(todos)
     .where(
       and(
-        eq(todos.userId, userId),
+        workspaceTodoFilter(access),
         eq(todos.projectId, projectId),
         eq(todos.isCompleted, true),
       ),
@@ -83,7 +91,7 @@ export async function listCompletedTodosByProjectId(
 
 export async function listIncompleteTodosByProjectId(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   projectId: string,
 ): Promise<TodoDto[]> {
   const rows = await db
@@ -91,7 +99,7 @@ export async function listIncompleteTodosByProjectId(
     .from(todos)
     .where(
       and(
-        eq(todos.userId, userId),
+        workspaceTodoFilter(access),
         eq(todos.projectId, projectId),
         eq(todos.isCompleted, false),
       ),
@@ -101,17 +109,17 @@ export async function listIncompleteTodosByProjectId(
 
 export async function listIncompleteTodosByLabelId(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   labelId: string,
 ): Promise<TodoDto[]> {
-  const label = await getReadableLabel(db, labelId, userId);
+  const label = await getAccessibleLabel(db, labelId, access);
   if (!label) return [];
   const rows = await db
     .select()
     .from(todos)
     .where(
       and(
-        eq(todos.userId, userId),
+        workspaceTodoFilter(access),
         eq(todos.labelId, labelId),
         eq(todos.isCompleted, false),
       ),
@@ -121,17 +129,17 @@ export async function listIncompleteTodosByLabelId(
 
 export async function listCompletedTodosByLabelId(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   labelId: string,
 ): Promise<TodoDto[]> {
-  const label = await getReadableLabel(db, labelId, userId);
+  const label = await getAccessibleLabel(db, labelId, access);
   if (!label) return [];
   const rows = await db
     .select()
     .from(todos)
     .where(
       and(
-        eq(todos.userId, userId),
+        workspaceTodoFilter(access),
         eq(todos.labelId, labelId),
         eq(todos.isCompleted, true),
       ),
@@ -142,7 +150,7 @@ export async function listCompletedTodosByLabelId(
 /** Open-task counts keyed by label id for the Filters & Labels list. */
 export async function getOpenTodoCountsByLabel(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
 ): Promise<Record<string, number>> {
   const rows = await db
     .select({
@@ -150,7 +158,7 @@ export async function getOpenTodoCountsByLabel(
       count: sql<number>`count(*)::int`,
     })
     .from(todos)
-    .where(and(eq(todos.userId, userId), eq(todos.isCompleted, false)))
+    .where(and(workspaceTodoFilter(access), eq(todos.isCompleted, false)))
     .groupBy(todos.labelId);
 
   return Object.fromEntries(rows.map((row) => [row.labelId, row.count]));
@@ -158,30 +166,48 @@ export async function getOpenTodoCountsByLabel(
 
 export async function listHighPriorityTodos(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
 ): Promise<TodoDto[]> {
-  const rows = await listIncompleteTodos(db, userId);
+  const rows = await listIncompleteTodos(db, access);
   return rows.filter((todo) => isHighPriority(todo.priority));
 }
 
 export async function listNoDueDateTodos(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
 ): Promise<TodoDto[]> {
-  const rows = await listIncompleteTodos(db, userId);
+  const rows = await listIncompleteTodos(db, access);
   return rows.filter((todo) => hasNoDueDate(todo.dueDate));
+}
+
+export async function listAssignedToMeTodos(
+  db: AppDb,
+  access: AccessContext,
+): Promise<TodoDto[]> {
+  if (!access.orgId) return [];
+  const rows = await db
+    .select()
+    .from(todos)
+    .where(
+      and(
+        workspaceTodoFilter(access),
+        eq(todos.assigneeId, access.userId),
+        eq(todos.isCompleted, false),
+      ),
+    );
+  return rows.map(serializeTodo);
 }
 
 export async function getTodosByIds(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   ids: string[],
 ): Promise<TodoDto[]> {
   if (ids.length === 0) return [];
   const rows = await db
     .select()
     .from(todos)
-    .where(and(eq(todos.userId, userId), inArray(todos.id, ids)));
+    .where(and(workspaceTodoFilter(access), inArray(todos.id, ids)));
   const byId = new Map(rows.map((r) => [r.id, r]));
   return ids
     .map((id) => byId.get(id))
@@ -191,7 +217,7 @@ export async function getTodosByIds(
 
 export async function listTodayTodos(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   tzOffsetMinutes?: number,
 ): Promise<TodoDto[]> {
   const now = Date.now();
@@ -203,7 +229,7 @@ export async function listTodayTodos(
     .from(todos)
     .where(
       and(
-        eq(todos.userId, userId),
+        workspaceTodoFilter(access),
         eq(todos.isCompleted, false),
         gte(todos.dueDate, startDate),
         inclusiveEnd ? lte(todos.dueDate, endDate) : lt(todos.dueDate, endDate),
@@ -214,7 +240,7 @@ export async function listTodayTodos(
 
 export async function listOverdueTodos(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   tzOffsetMinutes?: number,
 ): Promise<TodoDto[]> {
   const now = Date.now();
@@ -224,7 +250,7 @@ export async function listOverdueTodos(
     .from(todos)
     .where(
       and(
-        eq(todos.userId, userId),
+        workspaceTodoFilter(access),
         eq(todos.isCompleted, false),
         lt(todos.dueDate, new Date(start)),
       ),
@@ -234,28 +260,35 @@ export async function listOverdueTodos(
 
 export async function groupTodosByDate(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   tzOffsetMinutes?: number,
 ): Promise<Record<string, TodoDto[]>> {
-  const all = await listTodos(db, userId);
+  const all = await listTodos(db, access);
   return groupUpcomingTodos(all, Date.now(), tzOffsetMinutes);
 }
 
 export async function createTodo(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   input: CreateTodoInput,
 ): Promise<string | null> {
   const [project, label] = await Promise.all([
-    getReadableProject(db, input.projectId, userId),
-    getReadableLabel(db, input.labelId, userId),
+    getAccessibleProject(db, input.projectId, access),
+    getAccessibleLabel(db, input.labelId, access),
   ]);
   if (!project || !label) return null;
+
+  if (input.assigneeId && access.orgId) {
+    // Assignee must be resolvable later; membership checked at API layer.
+  }
 
   const id = createId("todo");
   await db.insert(todos).values({
     id,
-    userId,
+    userId: access.userId,
+    orgId: access.orgId,
+    createdBy: access.userId,
+    assigneeId: access.orgId ? input.assigneeId ?? null : null,
     projectId: input.projectId,
     labelId: input.labelId,
     taskName: input.taskName,
@@ -270,14 +303,14 @@ export async function createTodo(
 
 export async function updateTodo(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   input: UpdateTodoInput,
 ): Promise<{ id: string; renamed: boolean } | null> {
-  const existing = await getOwnedTodo(db, input.taskId, userId);
+  const existing = await getAccessibleTodo(db, input.taskId, access);
   if (!existing) return null;
   const [project, label] = await Promise.all([
-    getReadableProject(db, input.projectId, userId),
-    getReadableLabel(db, input.labelId, userId),
+    getAccessibleProject(db, input.projectId, access),
+    getAccessibleLabel(db, input.labelId, access),
   ]);
   if (!project || !label) return null;
 
@@ -291,6 +324,9 @@ export async function updateTodo(
       dueDate: new Date(input.dueDate),
       projectId: input.projectId,
       labelId: input.labelId,
+      ...(access.orgId && input.assigneeId !== undefined
+        ? { assigneeId: input.assigneeId }
+        : {}),
       updatedAt: new Date(),
       ...(renamed ? { embedding: null } : {}),
     })
@@ -298,13 +334,29 @@ export async function updateTodo(
   return { id: input.taskId, renamed };
 }
 
+export async function setTodoAssignee(
+  db: AppDb,
+  access: AccessContext,
+  taskId: string,
+  assigneeId: string | null,
+): Promise<string | null> {
+  if (!access.orgId) return null;
+  const existing = await getAccessibleTodo(db, taskId, access);
+  if (!existing) return null;
+  await db
+    .update(todos)
+    .set({ assigneeId, updatedAt: new Date() })
+    .where(eq(todos.id, taskId));
+  return taskId;
+}
+
 export async function setTodoCompleted(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   taskId: string,
   isCompleted: boolean,
 ): Promise<string | null> {
-  const existing = await getOwnedTodo(db, taskId, userId);
+  const existing = await getAccessibleTodo(db, taskId, access);
   if (!existing) return null;
   await db
     .update(todos)
@@ -315,12 +367,12 @@ export async function setTodoCompleted(
 
 export async function deleteTodo(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   taskId: string,
 ): Promise<string | null> {
-  const existing = await getOwnedTodo(db, taskId, userId);
+  const existing = await getAccessibleTodo(db, taskId, access);
   if (!existing) return null;
-  await deleteOwnedSubTodosForParent(db, taskId, userId);
+  await deleteOwnedSubTodosForParent(db, taskId, access);
   await db.delete(todos).where(eq(todos.id, taskId));
   return taskId;
 }
@@ -350,7 +402,7 @@ export async function listTodosMissingEmbeddings(db: AppDb, limit = 25) {
 
 export async function applyPlanOrder(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   orderedIds: string[],
 ): Promise<void> {
   await Promise.all(
@@ -358,7 +410,7 @@ export async function applyPlanOrder(
       db
         .update(todos)
         .set({ planOrder: index, updatedAt: new Date() })
-        .where(and(eq(todos.id, id), eq(todos.userId, userId))),
+        .where(and(eq(todos.id, id), workspaceTodoFilter(access))),
     ),
   );
 }

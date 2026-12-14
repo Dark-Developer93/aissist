@@ -8,16 +8,19 @@ import clsx from "clsx";
 import { api } from "@/convex/_generated/api";
 import { primaryItems } from "@/utils";
 import MobileNavCloseLink from "@/components/nav/MobileNavCloseLink";
+import { useWorkspace } from "@/components/providers/WorkspaceProvider";
 import { isNeonDataBackend } from "@/lib/data/backend";
 import { useNeonAdminMe } from "@/lib/query/hooks";
 
 function PrimaryNavListView({
   isAdmin,
+  inOrg,
   linkClassName,
   iconClassName,
   closeOnNavigate,
 }: {
   isAdmin: boolean;
+  inOrg: boolean;
   linkClassName?: string;
   iconClassName?: string;
   closeOnNavigate: boolean;
@@ -29,6 +32,7 @@ function PrimaryNavListView({
     <>
       {primaryItems
         .filter((item) => !("adminOnly" in item && item.adminOnly) || isAdmin)
+        .filter((item) => !("orgOnly" in item && item.orgOnly) || inOrg)
         .map((item) => {
           const active =
             item.href === "/loggedin"
@@ -76,9 +80,11 @@ function PrimaryNavListNeon({
   closeOnNavigate: boolean;
 }) {
   const me = useNeonAdminMe(true);
+  const { orgId } = useWorkspace();
   return (
     <PrimaryNavListView
       isAdmin={me.data?.isAdmin === true}
+      inOrg={Boolean(orgId)}
       linkClassName={linkClassName}
       iconClassName={iconClassName}
       closeOnNavigate={closeOnNavigate}
@@ -99,6 +105,7 @@ function PrimaryNavListConvex({
   return (
     <PrimaryNavListView
       isAdmin={isAdmin}
+      inOrg={false}
       linkClassName={linkClassName}
       iconClassName={iconClassName}
       closeOnNavigate={closeOnNavigate}

@@ -25,6 +25,16 @@ vi.mock("./chatData", () => ({
 const { runAssistant, chatErrorEvent } = await import("./chat");
 
 const db = {} as AppDb;
+const access = {
+  userId: "u1",
+  orgId: null,
+  role: null,
+  orgName: null,
+  orgPlan: null,
+  orgSeats: null,
+  orgAiCap: null,
+  memberAiCap: null,
+};
 const body = {
   mode: "assistant" as const,
   tzOffsetMinutes: -120,
@@ -59,13 +69,13 @@ describe("Neon assistant chat", () => {
       });
 
     const events: ChatEvent[] = [];
-    await runAssistant(db, "u1", body, async (event) => {
+    await runAssistant(db, access, body, async (event) => {
       events.push(event);
     });
 
     expect(listTasksForAssistant).toHaveBeenCalledWith(
       db,
-      "u1",
+      access,
       expect.objectContaining({ scope: "today", tzOffsetMinutes: -120 }),
     );
     expect(events).toContainEqual({
@@ -98,8 +108,8 @@ describe("Neon assistant chat", () => {
       })
       .mockResolvedValueOnce({ parts: [{ text: "Done." }], text: "Done." });
 
-    await runAssistant(db, "u1", body, async () => undefined);
-    await runAssistant(db, "u1", body, async () => undefined);
+    await runAssistant(db, access, body, async () => undefined);
+    await runAssistant(db, access, body, async () => undefined);
 
     const turnIds = trackedStream.mock.calls.map((call) => call[1].turnId);
     expect(turnIds[0]).toMatch(/^turn_/);
@@ -134,7 +144,7 @@ describe("Neon assistant chat", () => {
       .mockResolvedValueOnce({ parts: [], text: "" });
 
     const events: ChatEvent[] = [];
-    await runAssistant(db, "u1", body, async (event) => {
+    await runAssistant(db, access, body, async (event) => {
       events.push(event);
     });
 

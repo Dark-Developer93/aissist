@@ -16,6 +16,11 @@ import {
   priorityLabel,
   type OwnershipDb,
 } from "@/convex/lib/assistant/validation";
+import {
+  workspaceSubTodoFilter,
+  workspaceTodoFilter,
+  type AccessContext,
+} from "@/lib/data/access";
 import { listLabels } from "@/lib/data/labels";
 import { listProjects } from "@/lib/data/projects";
 import {
@@ -29,7 +34,8 @@ import { listTodos } from "@/lib/data/todos";
 import type { SubTodoDto, TodoDto } from "@/lib/data/types";
 
 // Neon read side of the assistant: the same results the Convex internal
-// queries in convex/assistant/data.ts return, scoped to `userId`.
+// queries in convex/assistant/data.ts return, scoped to the request's
+// workspace (the user's personal rows, or one org's rows).
 
 type TableName = "todos" | "subTodos" | "projects" | "labels";
 
@@ -47,12 +53,27 @@ function tableOf(id: string): TableName | null {
   return entry ? entry[0] : null;
 }
 
+type WorkspaceRow = { userId: string | null; orgId: string | null };
+
+/** True when a row belongs to the request's workspace. */
+function inWorkspace(row: WorkspaceRow, access: AccessContext): boolean {
+  return access.orgId
+    ? row.orgId === access.orgId
+    : row.orgId === null && row.userId === access.userId;
+}
+
 /**
  * Adapts Neon to the two Convex reader methods the shared proposal checks
- * use (`normalizeId`, `get`), returning rows in Convex doc shape. Ownership
- * is still enforced by the shared checks.
+ * use (`normalizeId`, `get`), returning rows in Convex doc shape. Rows
+ * outside the workspace read as missing; rows inside it come back as the
+ * caller's own (every org member may work on the org's tasks), so the
+ * shared ownership checks pass only inside the workspace.
  */
-export function neonOwnershipDb(db: AppDb): OwnershipDb {
+export function neonOwnershipDb(db: AppDb, access: AccessContext): OwnershipDb {
+  const own = <T extends { userId: string | null }>(doc: T) => ({
+    ...doc,
+    userId: access.userId,
+  });
   const adapter = {
     normalizeId(table: TableName, rawId: string) {
       return typeof rawId === "string" && rawId.startsWith(ID_PREFIX[table])
@@ -67,7 +88,9 @@ export function neonOwnershipDb(db: AppDb): OwnershipDb {
             .from(todos)
             .where(eq(todos.id, id))
             .limit(1);
-          return row ? serializeTodo(row) : null;
+          return row && inWorkspace(row, access)
+            ? own(serializeTodo(row))
+            : null;
         }
         case "subTodos": {
           const [row] = await db
@@ -75,7 +98,9 @@ export function neonOwnershipDb(db: AppDb): OwnershipDb {
             .from(subTodos)
             .where(eq(subTodos.id, id))
             .limit(1);
-          return row ? serializeSubTodo(row) : null;
+          return row && inWorkspace(row, access)
+            ? own(serializeSubTodo(row))
+            : null;
         }
         case "projects": {
           const [row] = await db
@@ -83,7 +108,9 @@ export function neonOwnershipDb(db: AppDb): OwnershipDb {
             .from(projects)
             .where(eq(projects.id, id))
             .limit(1);
-          return row ? serializeProject(row) : null;
+          if (!row) return null;
+          if (row.type === "system") return serializeProject(row);
+          return inWorkspace(row, access) ? own(serializeProject(row)) : null;
         }
         case "labels": {
           const [row] = await db
@@ -91,7 +118,9 @@ export function neonOwnershipDb(db: AppDb): OwnershipDb {
             .from(labels)
             .where(eq(labels.id, id))
             .limit(1);
-          return row ? serializeLabel(row) : null;
+          if (!row) return null;
+          if (row.type === "system") return serializeLabel(row);
+          return inWorkspace(row, access) ? own(serializeLabel(row)) : null;
         }
         default:
           return null;
@@ -101,8 +130,8 @@ export function neonOwnershipDb(db: AppDb): OwnershipDb {
   return adapter as unknown as OwnershipDb;
 }
 
-async function projectNameMap(db: AppDb, userId: string) {
-  const list = await listProjects(db, userId);
+async function projectNameMap(db: AppDb, access: AccessContext) {
+  const list = await listProjects(db, access);
   return new Map(list.map((p) => [p._id, p.name]));
 }
 
@@ -126,10 +155,10 @@ function summarize(
   };
 }
 
-export async function listProjectsAndLabels(db: AppDb, userId: string) {
+export async function listProjectsAndLabels(db: AppDb, access: AccessContext) {
   const [projectList, labelList] = await Promise.all([
-    listProjects(db, userId),
-    listLabels(db, userId),
+    listProjects(db, access),
+    listLabels(db, access),
   ]);
   return {
     projects: projectList.map((p) => ({
@@ -155,7 +184,7 @@ export type TaskScope =
 
 export async function listTasksForAssistant(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   options: {
     scope: TaskScope;
     projectId?: string;
@@ -165,8 +194,8 @@ export async function listTasksForAssistant(
   },
 ) {
   const [all, projectNames] = await Promise.all([
-    listTodos(db, userId),
-    projectNameMap(db, userId),
+    listTodos(db, access),
+    projectNameMap(db, access),
   ]);
   const { start, end } = dayBounds(options.nowMs, options.tzOffsetMinutes);
   const matches = all
@@ -200,19 +229,19 @@ export async function listTasksForAssistant(
 
 export async function getTaskForAssistant(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   target: TaskTarget,
   taskId: string,
   tzOffsetMinutes: number,
 ) {
   const loaded = await loadOwnedTask(
-    neonOwnershipDb(db),
-    userId as never,
+    neonOwnershipDb(db, access),
+    access.userId as never,
     target,
     taskId,
   );
   if (!loaded.ok) return { error: loaded.error };
-  const projectNames = await projectNameMap(db, userId);
+  const projectNames = await projectNameMap(db, access);
   const doc = loaded.value.doc as unknown as TodoDto | SubTodoDto;
   if (loaded.value.target === "subtask") {
     return {
@@ -220,7 +249,7 @@ export async function getTaskForAssistant(
       subtasks: [],
     };
   }
-  const subs = await listSubTodosByParentId(db, userId, doc._id);
+  const subs = await listSubTodosByParentId(db, access, doc._id);
   return {
     task: summarize(doc, projectNames, tzOffsetMinutes),
     subtasks: subs.map((s) => summarize(s, projectNames, tzOffsetMinutes)),
@@ -230,15 +259,15 @@ export async function getTaskForAssistant(
 /** Validates a proposed write and describes it; nothing is written. */
 export async function previewProposal(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   proposal: Proposal,
   tzOffsetMinutes: number,
 ): Promise<
   { ok: true; card: Omit<ProposalCard, "id"> } | { ok: false; error: string }
 > {
   const checked = await checkProposal(
-    neonOwnershipDb(db),
-    userId as never,
+    neonOwnershipDb(db, access),
+    access.userId as never,
     proposal,
   );
   if (!checked.ok) return { ok: false, error: checked.error };
@@ -248,7 +277,7 @@ export async function previewProposal(
     checked.value.task.target === "task"
   ) {
     subtaskCount = (
-      await listSubTodosByParentId(db, userId, checked.value.task.doc._id)
+      await listSubTodosByParentId(db, access, checked.value.task.doc._id)
     ).length;
   }
   return {
@@ -273,7 +302,7 @@ export type RetrievedDoc = Omit<SourceRef, "index" | "cited"> & {
 /** pgvector retrieval over the user's tasks and sub-tasks, best first. */
 export async function retrieveTasksByVector(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   vector: number[],
   options: { limit?: number; minScore?: number } = {},
 ): Promise<RetrievedDoc[]> {
@@ -285,7 +314,9 @@ export async function retrieveTasksByVector(
     db
       .select({ id: todos.id, score: sql<number>`1 - (${todoDistance})` })
       .from(todos)
-      .where(and(eq(todos.userId, userId), sql`${todos.embedding} is not null`))
+      .where(
+        and(workspaceTodoFilter(access), sql`${todos.embedding} is not null`),
+      )
       .orderBy(todoDistance)
       .limit(PER_TABLE_LIMIT),
     db
@@ -293,7 +324,7 @@ export async function retrieveTasksByVector(
       .from(subTodos)
       .where(
         and(
-          eq(subTodos.userId, userId),
+          workspaceSubTodoFilter(access),
           sql`${subTodos.embedding} is not null`,
         ),
       )
@@ -317,22 +348,24 @@ export async function retrieveTasksByVector(
       ? db
           .select()
           .from(todos)
-          .where(and(eq(todos.userId, userId), inArray(todos.id, todoIds)))
+          .where(and(workspaceTodoFilter(access), inArray(todos.id, todoIds)))
       : Promise.resolve([]),
     subIds.length
       ? db
           .select()
           .from(subTodos)
-          .where(and(eq(subTodos.userId, userId), inArray(subTodos.id, subIds)))
+          .where(
+            and(workspaceSubTodoFilter(access), inArray(subTodos.id, subIds)),
+          )
       : Promise.resolve([]),
-    projectNameMap(db, userId),
+    projectNameMap(db, access),
   ]);
   const parentIds = [...new Set(subRows.map((row) => row.parentId))];
   const parents = parentIds.length
     ? await db
         .select({ id: todos.id, taskName: todos.taskName })
         .from(todos)
-        .where(and(eq(todos.userId, userId), inArray(todos.id, parentIds)))
+        .where(and(workspaceTodoFilter(access), inArray(todos.id, parentIds)))
     : [];
   const parentTitles = new Map(parents.map((p) => [p.id, p.taskName]));
   const todoById = new Map(todoRows.map((row) => [row.id, row]));

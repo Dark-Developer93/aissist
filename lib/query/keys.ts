@@ -34,6 +34,13 @@ export const queryKeys = {
   usage: {
     monthly: ["usage", "monthly"] as const,
   },
+  orgs: {
+    all: ["orgs"] as const,
+    one: (id: string) => ["orgs", id] as const,
+    members: (id: string) => ["orgs", id, "members"] as const,
+    invites: (id: string) => ["orgs", id, "invites"] as const,
+    audit: (id: string) => ["orgs", id, "audit"] as const,
+  },
   search: (q: string) => ["search", q] as const,
   activity: {
     list: (userId?: string | null) =>

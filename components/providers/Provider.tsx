@@ -9,6 +9,7 @@ import { AddTaskProvider } from "@/components/add-tasks/AddTaskProvider";
 import AddTaskFab from "@/components/add-tasks/AddTaskFab";
 import { PreferencesProvider } from "@/components/providers/PreferencesProvider";
 import { QueryProvider } from "@/components/providers/QueryProvider";
+import { WorkspaceProvider } from "@/components/providers/WorkspaceProvider";
 import { isNeonDataBackend } from "@/lib/data/backend";
 import { useConvexAuth } from "../../hooks/useConvexAuth";
 
@@ -30,14 +31,16 @@ function ConvexTree({
   return (
     <SessionProvider session={session}>
       <QueryProvider>
-        <ConvexProviderWithAuth client={client} useAuth={useConvexAuth}>
-          <PreferencesProvider>
-            <AddTaskProvider>
-              {children}
-              <AddTaskFab />
-            </AddTaskProvider>
-          </PreferencesProvider>
-        </ConvexProviderWithAuth>
+        <WorkspaceProvider>
+          <ConvexProviderWithAuth client={client} useAuth={useConvexAuth}>
+            <PreferencesProvider>
+              <AddTaskProvider>
+                {children}
+                <AddTaskFab />
+              </AddTaskProvider>
+            </PreferencesProvider>
+          </ConvexProviderWithAuth>
+        </WorkspaceProvider>
       </QueryProvider>
     </SessionProvider>
   );
@@ -46,12 +49,14 @@ function ConvexTree({
 function NeonTree({ children }: { children: ReactNode }) {
   return (
     <QueryProvider>
-      <PreferencesProvider>
-        <AddTaskProvider>
-          {children}
-          <AddTaskFab />
-        </AddTaskProvider>
-      </PreferencesProvider>
+      <WorkspaceProvider>
+        <PreferencesProvider>
+          <AddTaskProvider>
+            {children}
+            <AddTaskFab />
+          </AddTaskProvider>
+        </PreferencesProvider>
+      </WorkspaceProvider>
     </QueryProvider>
   );
 }

@@ -4,11 +4,13 @@ import type { AppDb } from "@/db/client";
 import { projects, todos } from "@/db/schema";
 import { createId } from "@/lib/ids";
 
+import type { AccessContext } from "./access";
+import { workspaceTodoFilter } from "./access";
 import { deleteOwnedSubTodosForProject } from "./lifecycle";
 import {
-  getOwnedUserProject,
-  getReadableProject,
-  listReadableProjects,
+  getAccessibleProject,
+  getWritableProject,
+  listAccessibleProjects,
 } from "./ownership";
 import { serializeProject } from "./serialize";
 import { DEFAULT_PROJECT_NAME, findSystemProject } from "./system";
@@ -17,18 +19,18 @@ import type { ProjectDto } from "./types";
 
 export async function listProjects(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
 ): Promise<ProjectDto[]> {
-  const rows = await listReadableProjects(db, userId);
+  const rows = await listAccessibleProjects(db, access);
   return rows.map(serializeProject);
 }
 
 export async function getProjectById(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   projectId: string,
 ): Promise<ProjectDto | null> {
-  const row = await getReadableProject(db, projectId, userId);
+  const row = await getAccessibleProject(db, projectId, access);
   return row ? serializeProject(row) : null;
 }
 
@@ -39,13 +41,15 @@ export async function getDefaultProject(db: AppDb): Promise<ProjectDto | null> {
 
 export async function createProject(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   name: string,
 ): Promise<string> {
   const id = createId("proj");
   await db.insert(projects).values({
     id,
-    userId,
+    userId: access.userId,
+    orgId: access.orgId,
+    createdBy: access.userId,
     name,
     type: "user",
   });
@@ -65,41 +69,41 @@ export class ProjectHasTasksError extends Error {
 
 export async function deleteProject(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   projectId: string,
 ): Promise<string | null> {
-  const project = await getOwnedUserProject(db, projectId, userId);
+  const project = await getWritableProject(db, projectId, access);
   if (!project) return null;
 
   const taskRows = await db
     .select({ id: todos.id })
     .from(todos)
-    .where(and(eq(todos.projectId, projectId), eq(todos.userId, userId)))
+    .where(and(eq(todos.projectId, projectId), workspaceTodoFilter(access)))
     .limit(1);
   if (taskRows.length > 0) {
     throw new ProjectHasTasksError();
   }
 
-  await deleteOwnedSubTodosForProject(db, projectId, userId);
+  await deleteOwnedSubTodosForProject(db, projectId, access);
   await db.delete(projects).where(eq(projects.id, projectId));
   return projectId;
 }
 
 export async function deleteProjectAndItsTasks(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   projectId: string,
 ): Promise<void> {
-  const project = await getOwnedUserProject(db, projectId, userId);
+  const project = await getWritableProject(db, projectId, access);
   if (!project) {
     throw new Error("Project not found");
   }
   const taskRows = await db
     .select()
     .from(todos)
-    .where(and(eq(todos.projectId, projectId), eq(todos.userId, userId)));
+    .where(and(eq(todos.projectId, projectId), workspaceTodoFilter(access)));
   const results = await Promise.allSettled(
-    taskRows.map((task) => deleteTodo(db, userId, task.id)),
+    taskRows.map((task) => deleteTodo(db, access, task.id)),
   );
   const failed = results.filter(
     (r) => r.status === "rejected" || r.value === null,
@@ -109,7 +113,7 @@ export async function deleteProjectAndItsTasks(
       `Failed to delete ${failed} of ${taskRows.length} tasks; the project was not deleted`,
     );
   }
-  const deleted = await deleteProject(db, userId, projectId);
+  const deleted = await deleteProject(db, access, projectId);
   if (!deleted) {
     throw new Error("Could not delete the project");
   }

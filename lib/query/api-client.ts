@@ -9,6 +9,8 @@ import type {
   UserDataExport,
   UserPreferences,
 } from "@/lib/preferences";
+import type { OrgDto, OrgInviteDto, OrgMemberDto } from "@/lib/orgs/orgs";
+import { getActiveWorkspaceOrgId } from "@/lib/orgs/workspace-header";
 
 /**
  * Thrown by `request()` for a non-ok response. Carries the structured
@@ -71,10 +73,12 @@ function parseApiError(body: unknown, status: number): ApiRequestError {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const orgId = getActiveWorkspaceOrgId();
   const response = await fetch(path, {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      ...(orgId ? { "X-Workspace-Org-Id": orgId } : {}),
       ...(init?.headers ?? {}),
     },
   });
@@ -229,7 +233,83 @@ export const neonApi = {
           resetsLabel: string;
           pacificDay: string;
         };
+        orgId?: string | null;
+        memberCreditsUsed?: number | null;
+        memberCreditsLimit?: number | null;
       }>("/api/data/usage"),
+  },
+  orgs: {
+    list: () => request<{ orgs: OrgDto[] }>("/api/orgs"),
+    create: (name: string) =>
+      request<{ org: OrgDto }>("/api/orgs", {
+        method: "POST",
+        body: JSON.stringify({ name }),
+      }),
+    get: (orgId: string) => request<{ org: OrgDto }>(`/api/orgs/${orgId}`),
+    leave: (orgId: string) =>
+      request<{ ok: true }>(`/api/orgs/${orgId}?leave=1`, {
+        method: "DELETE",
+      }),
+    remove: (orgId: string) =>
+      request<{ ok: true }>(`/api/orgs/${orgId}`, { method: "DELETE" }),
+    members: (orgId: string) =>
+      request<{
+        members: Array<OrgMemberDto & { creditsUsedThisMonth: number }>;
+      }>(`/api/orgs/${orgId}/members`),
+    updateMember: (
+      orgId: string,
+      body: {
+        userId: string;
+        role?: string;
+        aiCap?: number | null;
+        remove?: boolean;
+      },
+    ) =>
+      request<{ ok: true }>(`/api/orgs/${orgId}/members`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+    invites: (orgId: string) =>
+      request<{ invites: OrgInviteDto[] }>(`/api/orgs/${orgId}/invites`),
+    createInvite: (orgId: string, email: string, role = "member") =>
+      request<{ inviteId: string; expiresAt: string }>(
+        `/api/orgs/${orgId}/invites`,
+        {
+          method: "POST",
+          body: JSON.stringify({ email, role }),
+        },
+      ),
+    revokeInvite: (orgId: string, inviteId: string) =>
+      request<{ ok: true }>(
+        `/api/orgs/${orgId}/invites?inviteId=${encodeURIComponent(inviteId)}`,
+        { method: "DELETE" },
+      ),
+    audit: (orgId: string) =>
+      request<{
+        entries: Array<{
+          id: string;
+          action: string;
+          actorEmail: string;
+          target: string | null;
+          metadata: Record<string, unknown> | null;
+          createdAt: string;
+        }>;
+      }>(`/api/orgs/${orgId}/audit`),
+    previewInvite: (token: string) =>
+      request<{
+        orgName: string;
+        orgSlug: string;
+        email: string;
+        role: string;
+        expiresAt: string;
+        accepted: boolean;
+        expired: boolean;
+      }>(`/api/orgs/invites/${encodeURIComponent(token)}`),
+    acceptInvite: (token: string) =>
+      request<{ orgId: string; orgName: string }>(
+        `/api/orgs/invites/${encodeURIComponent(token)}`,
+        { method: "POST" },
+      ),
   },
   search: {
     tasks: (query: string) =>
@@ -238,6 +318,13 @@ export const neonApi = {
         body: JSON.stringify({ query }),
       }),
   },
+  todosAssignedToMe: () =>
+    request<TodoDto[]>("/api/data/todos?filter=assigned-to-me"),
+  setTodoAssignee: (taskId: string, assigneeId: string | null) =>
+    request<{ id: string }>(`/api/data/todos/${taskId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ assigneeId }),
+    }),
   ai: {
     planDay: (body: Record<string, unknown>) =>
       request<unknown>("/api/ai/plan-day", {

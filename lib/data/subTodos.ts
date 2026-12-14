@@ -4,11 +4,13 @@ import type { AppDb } from "@/db/client";
 import { subTodos } from "@/db/schema";
 import { createId } from "@/lib/ids";
 
+import type { AccessContext } from "./access";
+import { workspaceSubTodoFilter } from "./access";
 import {
-  getOwnedSubTodo,
-  getOwnedTodo,
-  getReadableLabel,
-  getReadableProject,
+  getAccessibleLabel,
+  getAccessibleProject,
+  getAccessibleSubTodo,
+  getAccessibleTodo,
 } from "./ownership";
 import { serializeSubTodo } from "./serialize";
 import type {
@@ -19,30 +21,32 @@ import type {
 
 export async function listSubTodos(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
 ): Promise<SubTodoDto[]> {
   const rows = await db
     .select()
     .from(subTodos)
-    .where(eq(subTodos.userId, userId));
+    .where(workspaceSubTodoFilter(access));
   return rows.map(serializeSubTodo);
 }
 
 export async function listSubTodosByParentId(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   parentId: string,
 ): Promise<SubTodoDto[]> {
   const rows = await db
     .select()
     .from(subTodos)
-    .where(and(eq(subTodos.userId, userId), eq(subTodos.parentId, parentId)));
+    .where(
+      and(workspaceSubTodoFilter(access), eq(subTodos.parentId, parentId)),
+    );
   return rows.map(serializeSubTodo);
 }
 
 export async function listIncompleteSubTodos(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   parentId: string,
 ): Promise<SubTodoDto[]> {
   const rows = await db
@@ -50,7 +54,7 @@ export async function listIncompleteSubTodos(
     .from(subTodos)
     .where(
       and(
-        eq(subTodos.userId, userId),
+        workspaceSubTodoFilter(access),
         eq(subTodos.parentId, parentId),
         eq(subTodos.isCompleted, false),
       ),
@@ -60,7 +64,7 @@ export async function listIncompleteSubTodos(
 
 export async function listCompletedSubTodos(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   parentId: string,
 ): Promise<SubTodoDto[]> {
   const rows = await db
@@ -68,7 +72,7 @@ export async function listCompletedSubTodos(
     .from(subTodos)
     .where(
       and(
-        eq(subTodos.userId, userId),
+        workspaceSubTodoFilter(access),
         eq(subTodos.parentId, parentId),
         eq(subTodos.isCompleted, true),
       ),
@@ -78,20 +82,23 @@ export async function listCompletedSubTodos(
 
 export async function createSubTodo(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   input: CreateSubTodoInput,
 ): Promise<string | null> {
   const [parent, project, label] = await Promise.all([
-    getOwnedTodo(db, input.parentId, userId),
-    getReadableProject(db, input.projectId, userId),
-    getReadableLabel(db, input.labelId, userId),
+    getAccessibleTodo(db, input.parentId, access),
+    getAccessibleProject(db, input.projectId, access),
+    getAccessibleLabel(db, input.labelId, access),
   ]);
   if (!parent || !project || !label) return null;
 
   const id = createId("sub");
   await db.insert(subTodos).values({
     id,
-    userId,
+    userId: access.userId,
+    orgId: access.orgId,
+    createdBy: access.userId,
+    assigneeId: access.orgId ? input.assigneeId ?? null : null,
     parentId: input.parentId,
     projectId: input.projectId,
     labelId: input.labelId,
@@ -107,14 +114,14 @@ export async function createSubTodo(
 
 export async function updateSubTodo(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   input: UpdateSubTodoInput,
 ): Promise<{ id: string; renamed: boolean } | null> {
   const [existing, parent, project, label] = await Promise.all([
-    getOwnedSubTodo(db, input.taskId, userId),
-    getOwnedTodo(db, input.parentId, userId),
-    getReadableProject(db, input.projectId, userId),
-    getReadableLabel(db, input.labelId, userId),
+    getAccessibleSubTodo(db, input.taskId, access),
+    getAccessibleTodo(db, input.parentId, access),
+    getAccessibleProject(db, input.projectId, access),
+    getAccessibleLabel(db, input.labelId, access),
   ]);
   if (!existing || !parent || !project || !label) return null;
 
@@ -138,11 +145,11 @@ export async function updateSubTodo(
 
 export async function setSubTodoCompleted(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   taskId: string,
   isCompleted: boolean,
 ): Promise<string | null> {
-  const existing = await getOwnedSubTodo(db, taskId, userId);
+  const existing = await getAccessibleSubTodo(db, taskId, access);
   if (!existing) return null;
   await db
     .update(subTodos)
@@ -153,10 +160,10 @@ export async function setSubTodoCompleted(
 
 export async function deleteSubTodo(
   db: AppDb,
-  userId: string,
+  access: AccessContext,
   taskId: string,
 ): Promise<string | null> {
-  const existing = await getOwnedSubTodo(db, taskId, userId);
+  const existing = await getAccessibleSubTodo(db, taskId, access);
   if (!existing) return null;
   await db.delete(subTodos).where(eq(subTodos.id, taskId));
   return taskId;

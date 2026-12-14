@@ -62,7 +62,12 @@ async function logOutcome(
 
 export async function trackedGenerateText(
   db: AppDb,
-  who: { userId: string; feature: AiFeature; turnId?: string },
+  who: {
+    userId: string;
+    feature: AiFeature;
+    orgId?: string | null;
+    turnId?: string;
+  },
   request: GenerateRequest,
 ): Promise<{ text: string; meta: GeminiCallMeta }> {
   const startedAt = Date.now();
@@ -91,7 +96,12 @@ export async function trackedGenerateText(
 
 export async function trackedEmbed(
   db: AppDb,
-  who: { userId: string; feature: AiFeature; turnId?: string },
+  who: {
+    userId: string;
+    feature: AiFeature;
+    orgId?: string | null;
+    turnId?: string;
+  },
   text: string,
 ): Promise<number[]> {
   const startedAt = Date.now();
@@ -117,7 +127,12 @@ export async function trackedEmbed(
  */
 export async function trackedStream(
   db: AppDb,
-  who: { userId: string; feature: AiFeature; turnId?: string },
+  who: {
+    userId: string;
+    feature: AiFeature;
+    orgId?: string | null;
+    turnId?: string;
+  },
   request: GenerateRequest,
   onText: (delta: string) => Promise<void>,
 ): Promise<{ parts: Part[]; text: string }> {

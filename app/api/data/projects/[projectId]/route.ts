@@ -1,4 +1,4 @@
-import { withAuthedDb, jsonOk, jsonError } from "@/lib/data/http";
+import { withAuthedWorkspace, jsonOk, jsonError } from "@/lib/data/http";
 import {
   deleteProject,
   deleteProjectAndItsTasks,
@@ -11,20 +11,20 @@ export const runtime = "nodejs";
 type Params = { params: { projectId: string } };
 
 export async function GET(request: Request, { params }: Params) {
-  return withAuthedDb(request, async (db, userId) => {
-    return jsonOk(await getProjectById(db, userId, params.projectId));
+  return withAuthedWorkspace(request, async (db, access) => {
+    return jsonOk(await getProjectById(db, access, params.projectId));
   });
 }
 
 export async function DELETE(request: Request, { params }: Params) {
-  return withAuthedDb(request, async (db, userId) => {
+  return withAuthedWorkspace(request, async (db, access) => {
     const { searchParams } = new URL(request.url);
     if (searchParams.get("withTasks") === "1") {
-      await deleteProjectAndItsTasks(db, userId, params.projectId);
+      await deleteProjectAndItsTasks(db, access, params.projectId);
       return jsonOk({ id: params.projectId });
     }
     try {
-      const id = await deleteProject(db, userId, params.projectId);
+      const id = await deleteProject(db, access, params.projectId);
       if (!id) return jsonError("Not found", 404);
       return jsonOk({ id });
     } catch (error) {

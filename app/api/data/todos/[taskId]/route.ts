@@ -1,15 +1,27 @@
-import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
+import {
+  withAuthedWorkspace,
+  jsonOk,
+  jsonError,
+  readJsonBody,
+} from "@/lib/data/http";
+import { getOrgMembership } from "@/lib/data/access";
 import { refreshTitleEmbedding } from "@/lib/data/lifecycle";
-import { deleteTodo, setTodoCompleted, updateTodo } from "@/lib/data/todos";
+import {
+  deleteTodo,
+  setTodoAssignee,
+  setTodoCompleted,
+  updateTodo,
+} from "@/lib/data/todos";
 
 export const runtime = "nodejs";
 
 type Params = { params: { taskId: string } };
 
 export async function PATCH(request: Request, { params }: Params) {
-  return withAuthedDb(request, async (db, userId) => {
+  return withAuthedWorkspace(request, async (db, access) => {
     const body = await readJsonBody<{
       isCompleted?: boolean;
+      assigneeId?: string | null;
       taskName?: string;
       description?: string;
       priority?: number;
@@ -21,9 +33,33 @@ export async function PATCH(request: Request, { params }: Params) {
     if (typeof body.isCompleted === "boolean") {
       const id = await setTodoCompleted(
         db,
-        userId,
+        access,
         params.taskId,
         body.isCompleted,
+      );
+      if (!id) return jsonError("Not found", 404);
+      return jsonOk({ id });
+    }
+
+    if (body.assigneeId !== undefined && !body.taskName) {
+      if (body.assigneeId && !access.orgId) {
+        return jsonError("Tasks can only be assigned in an organization", 400);
+      }
+      if (body.assigneeId && access.orgId) {
+        const membership = await getOrgMembership(
+          db,
+          access.orgId,
+          body.assigneeId,
+        );
+        if (!membership) {
+          return jsonError("Assignee must be an organization member", 400);
+        }
+      }
+      const id = await setTodoAssignee(
+        db,
+        access,
+        params.taskId,
+        body.assigneeId,
       );
       if (!id) return jsonError("Not found", 404);
       return jsonOk({ id });
@@ -39,7 +75,22 @@ export async function PATCH(request: Request, { params }: Params) {
       return jsonError("Missing required fields", 400);
     }
 
-    const result = await updateTodo(db, userId, {
+    if (body.assigneeId && !access.orgId) {
+      return jsonError("Tasks can only be assigned in an organization", 400);
+    }
+
+    if (body.assigneeId && access.orgId) {
+      const membership = await getOrgMembership(
+        db,
+        access.orgId,
+        body.assigneeId,
+      );
+      if (!membership) {
+        return jsonError("Assignee must be an organization member", 400);
+      }
+    }
+
+    const result = await updateTodo(db, access, {
       taskId: params.taskId,
       taskName: body.taskName,
       description: body.description,
@@ -47,11 +98,19 @@ export async function PATCH(request: Request, { params }: Params) {
       dueDate: body.dueDate,
       projectId: body.projectId,
       labelId: body.labelId,
+      assigneeId: body.assigneeId,
     });
     if (!result) return jsonError("Not found", 404);
 
     if (result.renamed) {
-      await refreshTitleEmbedding(db, userId, "task", result.id, body.taskName);
+      await refreshTitleEmbedding(
+        db,
+        access.userId,
+        "task",
+        result.id,
+        body.taskName,
+        access.orgId,
+      );
     }
 
     return jsonOk({ id: result.id, renamed: result.renamed });
@@ -59,8 +118,8 @@ export async function PATCH(request: Request, { params }: Params) {
 }
 
 export async function DELETE(request: Request, { params }: Params) {
-  return withAuthedDb(request, async (db, userId) => {
-    const id = await deleteTodo(db, userId, params.taskId);
+  return withAuthedWorkspace(request, async (db, access) => {
+    const id = await deleteTodo(db, access, params.taskId);
     if (!id) return jsonError("Not found", 404);
     return jsonOk({ id });
   });

@@ -1,4 +1,9 @@
-import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
+import {
+  withAuthedWorkspace,
+  jsonOk,
+  jsonError,
+  readJsonBody,
+} from "@/lib/data/http";
 import {
   createSubTodo,
   listCompletedSubTodos,
@@ -12,23 +17,23 @@ import { canAttemptSoftAiCall } from "@/lib/data/aiCalls";
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  return withAuthedDb(request, async (db, userId) => {
+  return withAuthedWorkspace(request, async (db, access) => {
     const { searchParams } = new URL(request.url);
     const parentId = searchParams.get("parentId");
     if (!parentId) return jsonError("parentId is required", 400);
     const filter = searchParams.get("filter");
     if (filter === "completed") {
-      return jsonOk(await listCompletedSubTodos(db, userId, parentId));
+      return jsonOk(await listCompletedSubTodos(db, access, parentId));
     }
     if (filter === "incomplete") {
-      return jsonOk(await listIncompleteSubTodos(db, userId, parentId));
+      return jsonOk(await listIncompleteSubTodos(db, access, parentId));
     }
-    return jsonOk(await listSubTodosByParentId(db, userId, parentId));
+    return jsonOk(await listSubTodosByParentId(db, access, parentId));
   });
 }
 
 export async function POST(request: Request) {
-  return withAuthedDb(request, async (db, userId) => {
+  return withAuthedWorkspace(request, async (db, access) => {
     const body = await readJsonBody<{
       taskName?: string;
       description?: string;
@@ -51,19 +56,21 @@ export async function POST(request: Request) {
       return jsonError("Missing required fields", 400);
     }
 
-    // Soft-skip embedding when over the shared Gemini budget or the
-    // monthly credit quota so the sub-task still saves; cron / rename
-    // refresh will backfill later.
     let embedding: number[] | undefined;
     if (body.withEmbedding !== false) {
-      const canEmbed = await canAttemptSoftAiCall(db, userId, {
+      const canEmbed = await canAttemptSoftAiCall(db, access.userId, {
         model: EMBEDDING_MODEL,
+        orgId: access.orgId,
       });
       if (canEmbed) {
         try {
           embedding = await trackedEmbed(
             db,
-            { userId, feature: "embedding" },
+            {
+              userId: access.userId,
+              feature: "embedding",
+              orgId: access.orgId,
+            },
             body.taskName,
           );
         } catch (error) {
@@ -75,7 +82,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const id = await createSubTodo(db, userId, {
+    const id = await createSubTodo(db, access, {
       taskName: body.taskName,
       description: body.description,
       priority: body.priority,
