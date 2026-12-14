@@ -94,17 +94,36 @@ export async function sendAuthEmail({
   });
 }
 
+/** Thrown when SMTP rejects or never accepts an auth email. */
+export class AuthEmailDeliveryError extends Error {
+  readonly template: AuthEmailTemplate;
+
+  constructor(template: AuthEmailTemplate, cause: unknown) {
+    super("We couldn't send the email. Please try again in a few minutes.");
+    this.name = "AuthEmailDeliveryError";
+    this.template = template;
+    this.cause = cause;
+  }
+}
+
 /**
- * Fire-and-forget wrapper for auth callbacks. Logs failures instead of
- * failing the auth request (timing-attack friendly).
+ * Sends an auth email and waits until the SMTP server accepts it.
+ *
+ * This must be awaited: on Vercel the function can be frozen as soon as the
+ * response is returned, so a fire-and-forget send may never reach Gmail.
+ * Failures are logged and rethrown as `AuthEmailDeliveryError`.
  */
-export function queueAuthEmail(props: SendAuthEmailProps): void {
-  // Intentionally not awaited (auth callbacks / timing).
-  sendAuthEmail(props).catch((error) => {
-    // eslint-disable-next-line no-console -- auth email failures must not break signup
+export async function deliverAuthEmail(
+  props: SendAuthEmailProps,
+): Promise<void> {
+  try {
+    await sendAuthEmail(props);
+  } catch (error) {
+    // eslint-disable-next-line no-console -- surface SMTP failures in Vercel logs
     console.error("Failed to send auth email", {
       template: props.templateName,
       error: error instanceof Error ? error.message : error,
     });
-  });
+    throw new AuthEmailDeliveryError(props.templateName, error);
+  }
 }
