@@ -1,3 +1,5 @@
+import type { Part } from "@google/genai";
+
 import type { AppDb } from "@/db/client";
 import {
   buildAiCallRecord,
@@ -8,8 +10,11 @@ import {
   EMBEDDING_MODEL,
   FALLBACK_GENERATION_MODEL,
   GENERATION_MODEL,
+  GeminiCallError,
   embedWithMeta,
   generateTextWithFallback,
+  streamWithFallback,
+  usageOf,
   type GenerateRequest,
   type GeminiCallMeta,
 } from "@/convex/lib/gemini";
@@ -103,4 +108,69 @@ export async function trackedEmbed(
     });
     throw error;
   }
+}
+
+/**
+ * Streams one generation, forwarding each non-thought text part through
+ * `onText`, and logs the call (model, tokens, cost) once the stream ends.
+ * Returns every part so tool calls can continue the same turn.
+ */
+export async function trackedStream(
+  db: AppDb,
+  who: { userId: string; feature: AiFeature },
+  request: GenerateRequest,
+  onText: (delta: string) => Promise<void>,
+): Promise<{ parts: Part[]; text: string }> {
+  const startedAt = Date.now();
+  const context: CallContext = { ...who, operation: "generate" };
+  const preferredModel = await resolveGenerationModel(db, who.userId).catch(
+    () => GENERATION_MODEL,
+  );
+  const allowFallback = preferredModel === GENERATION_MODEL;
+  let opened: Awaited<ReturnType<typeof streamWithFallback>>;
+  try {
+    opened = await streamWithFallback(request, {
+      preferredModel,
+      allowFallback,
+    });
+  } catch (error) {
+    await logOutcome(db, context, startedAt, {
+      ok: false,
+      error,
+      defaultModel: preferredModel || FALLBACK_GENERATION_MODEL,
+    });
+    throw error;
+  }
+  const parts: Part[] = [];
+  let text = "";
+  let usage: Pick<GeminiCallMeta, "inputTokens" | "outputTokens"> = {};
+  try {
+    // eslint-disable-next-line no-restricted-syntax -- consume the stream in order
+    for await (const chunk of opened.chunks) {
+      const chunkParts = chunk.candidates?.[0]?.content?.parts ?? [];
+      // eslint-disable-next-line no-restricted-syntax -- ordered streaming
+      for (const part of chunkParts) {
+        parts.push(part);
+        if (part.text && !part.thought) {
+          text += part.text;
+          // eslint-disable-next-line no-await-in-loop
+          await onText(part.text);
+        }
+      }
+      if (chunk.usageMetadata) usage = usageOf(chunk);
+    }
+  } catch (error) {
+    const failure = new GeminiCallError(error, opened.meta);
+    await logOutcome(db, context, startedAt, {
+      ok: false,
+      error: failure,
+      defaultModel: opened.meta.model,
+    });
+    throw failure;
+  }
+  await logOutcome(db, context, startedAt, {
+    ok: true,
+    meta: { ...opened.meta, ...usage },
+  });
+  return { parts, text };
 }

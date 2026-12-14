@@ -1,40 +1,77 @@
 import { NextResponse } from "next/server";
 
+import {
+  chatRequestSchema,
+  encodeEvent,
+  MAX_CHAT_BODY_BYTES,
+  type ChatEvent,
+} from "@/convex/lib/assistant/protocol";
+import { chatErrorEvent, runAsk, runAssistant } from "@/lib/ai/chat";
 import { assertAiCallAllowed } from "@/lib/data/aiCalls";
-import { withAuthedDb } from "@/lib/data/http";
+import { jsonError, withAuthedDb } from "@/lib/data/http";
 
 export const runtime = "nodejs";
+// Tool rounds can take a while; keep the function alive for the stream.
+export const maxDuration = 60;
 
 /**
- * Neon cookie-auth entry for assistant chat streaming.
- * Full tool-calling port from Convex HTTP is still pending; clients get a
- * clear SSE error instead of hanging on a missing Convex JWT.
- * Quota/rate-limit are checked first so out-of-credits users get a clear
- * 402/429 via `withAuthedDb` rather than the "not enabled" stub.
+ * Neon cookie-auth assistant chat ("Assistant" and "Ask" tabs). Streams
+ * NDJSON `ChatEvent`s, the same protocol the client's `createEventParser`
+ * reads for the Convex endpoint. The whole answer is produced before the
+ * stream closes, so Vercel can't freeze the function mid-reply.
  */
 export async function POST(request: Request) {
   return withAuthedDb(request, async (db, userId) => {
+    const raw = await request.text();
+    if (raw.length > MAX_CHAT_BODY_BYTES) {
+      return jsonError("That message is too long.", 413);
+    }
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      return jsonError("Invalid JSON.", 400);
+    }
+    const parsed = chatRequestSchema.safeParse(json);
+    if (!parsed.success) {
+      return jsonError(
+        parsed.error.issues[0]?.message ?? "Invalid request.",
+        400,
+      );
+    }
+
     await assertAiCallAllowed(db, userId);
+
     const encoder = new TextEncoder();
-    const stream = new ReadableStream({
-      start(controller) {
-        const payload = JSON.stringify({
-          type: "error",
-          code: "unavailable",
-          message:
-            "Assistant chat streaming on Neon is not enabled yet. Use Plan my day / Quick add, or switch back to the Convex backend.",
-        });
-        controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
-        controller.enqueue(
-          encoder.encode(`data: ${JSON.stringify({ type: "done" })}\n\n`),
-        );
-        controller.close();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const send = async (event: ChatEvent) => {
+          controller.enqueue(encoder.encode(encodeEvent(event)));
+        };
+        try {
+          if (parsed.data.mode === "ask") {
+            await runAsk(db, userId, parsed.data, send);
+          } else {
+            await runAssistant(db, userId, parsed.data, send);
+          }
+        } catch (error) {
+          console.error(
+            "AI chat failed",
+            error instanceof Error ? error.message : error,
+          );
+          await send(chatErrorEvent(error)).catch(() => undefined);
+        } finally {
+          await send({ type: "done" }).catch(() => undefined);
+          controller.close();
+        }
       },
     });
+
     return new NextResponse(stream, {
       headers: {
-        "Content-Type": "text/event-stream; charset=utf-8",
+        "Content-Type": "application/x-ndjson; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   });
