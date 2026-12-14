@@ -293,6 +293,47 @@ export async function unbanUser(
   return { id: target.id, banned: false };
 }
 
+/**
+ * Marks a user's email as verified without the verification email (admin
+ * override, e.g. when SMTP is down). Idempotent: an already-verified user
+ * is left alone and nothing is written to the audit log.
+ */
+export async function verifyUserEmail(
+  db: AppDb,
+  options: {
+    actorUserId: string;
+    actorEmail: string;
+    targetUserId: string;
+  },
+) {
+  const [target] = await db
+    .select()
+    .from(user)
+    .where(eq(user.id, options.targetUserId))
+    .limit(1);
+  if (!target) {
+    throw new AdminGuardError("not_found", "User not found");
+  }
+  if (target.emailVerified) {
+    return { id: target.id, emailVerified: true, changed: false };
+  }
+
+  await db
+    .update(user)
+    .set({ emailVerified: true, updatedAt: new Date() })
+    .where(eq(user.id, target.id));
+
+  await writeAuditLog(db, {
+    actorUserId: options.actorUserId,
+    actorEmail: options.actorEmail,
+    action: "verify_email",
+    targetUserId: target.id,
+    targetEmail: target.email,
+  });
+
+  return { id: target.id, emailVerified: true, changed: true };
+}
+
 export async function revokeUserSessions(
   db: AppDb,
   options: {

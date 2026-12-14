@@ -11,7 +11,7 @@ import UsageMeter from "./UsageMeter";
 
 const Sidebar = () => {
   return (
-    <aside className="hidden h-dvh border-r border-brand-ink/10 bg-brand-paper md:sticky md:top-0 md:flex md:flex-col">
+    <aside className="hidden h-dvh border-r border-brand-ink/10 bg-brand-paper lg:sticky lg:top-0 lg:flex lg:flex-col">
       <div className="flex h-16 shrink-0 items-center border-b border-brand-ink/10 px-5 lg:px-6">
         <Link href="/loggedin" className="flex items-center">
           <Logo />

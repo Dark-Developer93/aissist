@@ -9,6 +9,7 @@ export const ADMIN_AUDIT_ACTIONS = [
   "unban",
   "revoke_sessions",
   "resend_verification",
+  "verify_email",
   "delete_user",
 ] as const;
 

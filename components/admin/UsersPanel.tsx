@@ -145,7 +145,7 @@ export function UsersPanel({
       <PageHeader
         eyebrow="Admin"
         title="Users"
-        description="Search accounts, change roles, ban, revoke sessions, or delete. Every action is written to the audit log."
+        description="Search accounts, change roles, verify emails, ban, revoke sessions, or delete. Every action is written to the audit log."
       />
 
       <Input
@@ -165,7 +165,42 @@ export function UsersPanel({
       ) : null}
 
       {payload ? (
-        <div className="overflow-x-auto rounded-xl border border-brand-ink/10 bg-brand-paper shadow-sm">
+        <ul className="space-y-2 lg:hidden" aria-label="Users">
+          {payload.users.map((row) => (
+            <li key={row.id}>
+              <button
+                type="button"
+                onClick={() => setSelected(row)}
+                className="w-full rounded-xl border border-brand-ink/10 bg-brand-paper p-3 text-left text-sm shadow-sm transition-colors hover:bg-brand-ink/5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{row.name}</p>
+                    <p className="truncate text-xs text-brand-muted">
+                      {row.email}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                    <Badge variant="outline">{row.role}</Badge>
+                    {row.banned ? (
+                      <Badge variant="destructive">banned</Badge>
+                    ) : null}
+                  </div>
+                </div>
+                <p className="mt-2 text-xs text-brand-muted">
+                  {row.emailVerified ? "Verified" : "Not verified"} · Joined{" "}
+                  {new Date(row.createdAt).toLocaleDateString()} ·{" "}
+                  {row.taskCount} tasks · AI {row.aiRequestCount} (
+                  {row.aiCostUsd})
+                </p>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {payload ? (
+        <div className="hidden overflow-x-auto rounded-xl lg:block border border-brand-ink/10 bg-brand-paper shadow-sm">
           <table className="min-w-full text-left text-sm">
             <thead className="border-b border-brand-ink/10 text-xs uppercase tracking-wide text-brand-muted">
               <tr>
@@ -235,6 +270,12 @@ export function UsersPanel({
                 <p>
                   Role: <strong>{selected.role}</strong>
                   {selected.banned ? " · banned" : ""}
+                </p>
+                <p>
+                  Email:{" "}
+                  <strong>
+                    {selected.emailVerified ? "verified" : "not verified"}
+                  </strong>
                 </p>
                 <div className="space-y-2">
                   <Label htmlFor="user-plan">Plan</Label>
@@ -352,18 +393,29 @@ export function UsersPanel({
                     Revoke sessions
                   </Button>
                   {!selected.emailVerified ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy || Boolean(initialData)}
-                      onClick={() =>
-                        fire(
-                          `/api/admin/users/${selected.id}/resend-verification`,
-                        )
-                      }
-                    >
-                      Resend verification
-                    </Button>
+                    <>
+                      <Button
+                        size="sm"
+                        disabled={busy || Boolean(initialData)}
+                        onClick={() =>
+                          fire(`/api/admin/users/${selected.id}/verify-email`)
+                        }
+                      >
+                        Verify email
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy || Boolean(initialData)}
+                        onClick={() =>
+                          fire(
+                            `/api/admin/users/${selected.id}/resend-verification`,
+                          )
+                        }
+                      >
+                        Resend verification
+                      </Button>
+                    </>
                   ) : null}
                   <Button
                     size="sm"

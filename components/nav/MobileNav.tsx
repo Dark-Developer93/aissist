@@ -30,7 +30,7 @@ const MobileNav = ({
           <Button
             variant="outline"
             size="icon"
-            className="shrink-0 border-brand-ink/15 bg-brand-paper md:hidden"
+            className="shrink-0 border-brand-ink/15 bg-brand-paper lg:hidden"
             aria-label="Open navigation menu"
           >
             <Menu className="h-5 w-5" />
@@ -66,7 +66,7 @@ const MobileNav = ({
         {navTitle ? (
           <Link
             href={navLink}
-            className="hidden max-w-[8rem] truncate font-display text-sm font-semibold text-brand-ink sm:block md:max-w-none"
+            className="hidden max-w-[8rem] truncate font-display text-sm font-semibold text-brand-ink sm:block lg:max-w-none"
           >
             {navTitle}
           </Link>
@@ -74,7 +74,7 @@ const MobileNav = ({
         <div className="min-w-0 flex-1">
           <SearchForm />
         </div>
-        <Link href="/loggedin" className="hidden shrink-0 sm:flex md:hidden">
+        <Link href="/loggedin" className="hidden shrink-0 sm:flex lg:hidden">
           <Logo className="text-lg" />
         </Link>
       </div>

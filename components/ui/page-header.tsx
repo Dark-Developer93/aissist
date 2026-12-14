@@ -29,7 +29,7 @@ export function PageHeader({
         className,
       )}
     >
-      <div className="min-w-0 space-y-1.5">
+      <div className="min-w-0 space-y-1.5 sm:flex-1">
         {breadcrumbs && breadcrumbs.length > 0 ? (
           <AppBreadcrumb crumbs={breadcrumbs} className="mb-1" />
         ) : null}
