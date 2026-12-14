@@ -19,6 +19,7 @@ import {
 import { useOptionalAddTask } from "@/components/add-tasks/AddTaskProvider";
 import AssistantTabs, { type TabDef } from "./AssistantTabs";
 import type { ChatMessage, ChatMode } from "./types";
+import { useChatHistory } from "./useChatHistory";
 
 // The panels (and the Gemini/recording code behind them) load the first
 // time the sheet opens, so they don't weigh on every logged-in page.
@@ -59,16 +60,14 @@ const ID_PREFIX = "ai-panel";
 /**
  * Floating entry point to the AI tools, available on every logged-in page.
  * Opens with the button or Ctrl/⌘ + J. Chat threads live here, so they
- * survive closing the panel (and a reply keeps streaming meanwhile).
+ * survive closing the panel (and a reply keeps streaming meanwhile), and
+ * are saved for the tab so a refresh doesn't lose them.
  */
 const AssistantLauncher = () => {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("assistant");
   const addTask = useOptionalAddTask();
-  const [threads, setThreads] = useState<Record<ChatMode, ChatMessage[]>>({
-    assistant: [],
-    ask: [],
-  });
+  const [threads, setThreads] = useChatHistory();
   const setThread = useCallback(
     (mode: ChatMode) =>
       (update: ChatMessage[] | ((current: ChatMessage[]) => ChatMessage[])) =>
