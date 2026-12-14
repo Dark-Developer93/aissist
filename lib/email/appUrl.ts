@@ -18,3 +18,8 @@ export function getAppOrigin(): string {
 export function wemaadEmailLogoUrl(): string {
   return `${getAppOrigin()}/brand/wemaad/wemaad-lockup-light.png`;
 }
+
+/** Absolute URL for the AIssist "Check-Spark" lockup PNG used in email headers. */
+export function aissistEmailLogoUrl(): string {
+  return `${getAppOrigin()}/brand/aissist/aissist-lockup-light.png`;
+}

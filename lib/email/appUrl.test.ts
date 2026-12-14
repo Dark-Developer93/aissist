@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { getAppOrigin, wemaadEmailLogoUrl } from "./appUrl";
+import {
+  aissistEmailLogoUrl,
+  getAppOrigin,
+  wemaadEmailLogoUrl,
+} from "./appUrl";
 
 const ORIGINAL_ENV = { ...process.env };
 
@@ -40,6 +44,18 @@ describe("wemaadEmailLogoUrl", () => {
     process.env.NEXT_PUBLIC_APP_URL = "https://aissist.wemaad.net";
     expect(wemaadEmailLogoUrl()).toBe(
       "https://aissist.wemaad.net/brand/wemaad/wemaad-lockup-light.png",
+    );
+  });
+});
+
+describe("aissistEmailLogoUrl", () => {
+  afterEach(resetEnv);
+
+  it("builds an absolute URL under the app origin", () => {
+    resetEnv();
+    process.env.NEXT_PUBLIC_APP_URL = "https://aissist.wemaad.net";
+    expect(aissistEmailLogoUrl()).toBe(
+      "https://aissist.wemaad.net/brand/aissist/aissist-lockup-light.png",
     );
   });
 });
