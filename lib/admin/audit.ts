@@ -4,6 +4,7 @@ import { createId } from "@/lib/ids";
 
 export const ADMIN_AUDIT_ACTIONS = [
   "set_role",
+  "set_plan",
   "ban",
   "unban",
   "revoke_sessions",

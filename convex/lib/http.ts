@@ -61,6 +61,8 @@ export function jsonResponse(
 
 const STATUS_BY_CODE: Record<AiErrorCode, number> = {
   rate_limited: 429,
+  quota_exceeded: 402,
+  daily_limit: 429,
   unavailable: 503,
   bad_request: 400,
   unauthorized: 401,
@@ -74,8 +76,11 @@ export function errorResponse(
   code: AiErrorCode,
   message: string,
   retryAfterSeconds?: number,
+  resetsAt?: string,
 ): Response {
-  const body: AiErrorBody = { error: { code, message, retryAfterSeconds } };
+  const body: AiErrorBody = {
+    error: { code, message, retryAfterSeconds, resetsAt },
+  };
   return jsonResponse(
     request,
     STATUS_BY_CODE[code],

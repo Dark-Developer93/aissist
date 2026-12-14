@@ -31,6 +31,9 @@ export const queryKeys = {
     get: ["preferences"] as const,
     export: ["preferences", "export"] as const,
   },
+  usage: {
+    monthly: ["usage", "monthly"] as const,
+  },
   search: (q: string) => ["search", q] as const,
   activity: {
     list: (userId?: string | null) =>

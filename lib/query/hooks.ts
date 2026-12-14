@@ -245,6 +245,15 @@ export function useNeonExport(enabled = false) {
   });
 }
 
+export function useNeonMonthlyUsage(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.usage.monthly,
+    queryFn: () => neonApi.usage.monthly(),
+    enabled: enabled && isNeonDataBackend(),
+    refetchInterval: 60_000,
+  });
+}
+
 function invalidateTodoLists(qc: ReturnType<typeof useQueryClient>) {
   return Promise.all([
     qc.invalidateQueries({ queryKey: ["todos"] }),

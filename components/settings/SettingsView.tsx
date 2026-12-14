@@ -34,9 +34,11 @@ import {
 } from "@/lib/preferences";
 import {
   useNeonExport,
+  useNeonMonthlyUsage,
   useNeonPreferences,
   useUpdatePreferencesMutation,
 } from "@/lib/query/hooks";
+import { PLAN_LABELS, type UserPlanId } from "@/lib/ai/plans";
 
 const WEEK_DAYS: { value: string; label: string }[] = [
   { value: "0", label: "Sunday" },
@@ -89,6 +91,68 @@ function SettingRow({
       </div>
       <div className="w-full shrink-0 sm:w-56">{children}</div>
     </div>
+  );
+}
+
+function AiUsageSection() {
+  const neon = isNeonDataBackend();
+  const usage = useNeonMonthlyUsage(neon);
+
+  if (!neon) {
+    return (
+      <Section
+        title="AI usage"
+        description="Monthly credit quotas apply on the production Neon backend. Convex preview has no credit limit."
+      >
+        <p className="text-sm text-brand-muted">Unlimited on Convex.</p>
+      </Section>
+    );
+  }
+
+  if (usage.isLoading && !usage.data) {
+    return (
+      <Section title="AI usage" description="Credits used this calendar month.">
+        <p className="text-sm text-brand-muted">Loading usage…</p>
+      </Section>
+    );
+  }
+
+  if (!usage.data) {
+    return (
+      <Section title="AI usage" description="Credits used this calendar month.">
+        <p className="text-sm text-brand-muted">Couldn&apos;t load usage.</p>
+      </Section>
+    );
+  }
+
+  const planLabel =
+    PLAN_LABELS[usage.data.plan as UserPlanId] ?? usage.data.plan;
+
+  return (
+    <Section
+      title="AI usage"
+      description="1 credit ≈ $0.001 of model cost. Balance resets on the 1st of each UTC month."
+    >
+      <div className="space-y-2 text-sm">
+        <p className="text-brand-ink">
+          Plan: <strong>{planLabel}</strong>
+        </p>
+        <p className="tabular-nums text-brand-ink">
+          {usage.data.creditsUsed.toLocaleString()} /{" "}
+          {usage.data.creditsLimit.toLocaleString()} credits used
+        </p>
+        <p className="text-xs text-brand-muted">
+          Resets {usage.data.resetsLabel}.
+        </p>
+        {usage.data.freeTier?.enabled && usage.data.plan === "free" ? (
+          <p className="text-xs tabular-nums text-brand-muted">
+            {usage.data.freeTier.remainingToday.toLocaleString()} /{" "}
+            {usage.data.freeTier.dailyCap.toLocaleString()} free AI requests
+            left today (resets {usage.data.freeTier.resetsLabel}).
+          </p>
+        ) : null}
+      </div>
+    </Section>
   );
 }
 
@@ -383,6 +447,8 @@ function SettingsViewBody({
           </div>
         </div>
       </Section>
+
+      <AiUsageSection />
 
       <Section
         title="Data"

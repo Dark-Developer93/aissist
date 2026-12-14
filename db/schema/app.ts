@@ -222,6 +222,7 @@ export const aiCalls = pgTable(
     index("ai_calls_user_id_idx").on(table.userId),
     index("ai_calls_created_at_idx").on(table.createdAt),
     index("ai_calls_feature_idx").on(table.feature),
+    index("ai_calls_model_idx").on(table.model),
   ],
 );
 
@@ -266,5 +267,7 @@ export const aiUsageMonthly = pgTable(
       table.userId,
       table.month,
     ),
+    // Admin dashboard aggregates "this month across every user".
+    index("ai_usage_monthly_month_idx").on(table.month),
   ],
 );

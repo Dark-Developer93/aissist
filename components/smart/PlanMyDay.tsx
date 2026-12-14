@@ -217,9 +217,12 @@ function PlanMyDayNeon() {
       if (result.items.length === 0) {
         toast({ title: "No open tasks to plan", duration: 3000 });
       }
-    } catch {
+    } catch (error) {
       toast({
-        title: "Couldn't plan your day. Try again shortly.",
+        title:
+          error instanceof Error
+            ? error.message
+            : "Couldn't plan your day. Try again shortly.",
         duration: 4000,
       });
     } finally {

@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 
 import { todos } from "@/db/schema";
-import { assertNotRateLimited } from "@/lib/data/aiCalls";
+import { assertAiCallAllowed } from "@/lib/data/aiCalls";
 import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
 import { applyPlanOrder } from "@/lib/data/todos";
 import { trackedGenerateText } from "@/lib/ai/tracking";
@@ -77,8 +77,11 @@ export async function POST(request: Request) {
 
     let aiNote: string | null = null;
     if (body.useAi !== false && plan.items.length > 1) {
-      await assertNotRateLimited(db, userId);
       try {
+        // Rate limit + monthly quota, same best-effort fallback as a
+        // Gemini outage: the deterministic plan still returns, just
+        // without the AI-written note.
+        await assertAiCallAllowed(db, userId);
         const { text } = await trackedGenerateText(
           db,
           { userId, feature: "plan_day" },

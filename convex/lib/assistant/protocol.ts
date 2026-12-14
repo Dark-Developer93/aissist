@@ -58,6 +58,8 @@ export interface SourceRef {
 
 export const AI_ERROR_CODES = [
   "rate_limited",
+  "quota_exceeded",
+  "daily_limit",
   "unavailable",
   "bad_request",
   "unauthorized",
@@ -68,7 +70,13 @@ export const AI_ERROR_CODES = [
 export type AiErrorCode = (typeof AI_ERROR_CODES)[number];
 
 export interface AiErrorBody {
-  error: { code: AiErrorCode; message: string; retryAfterSeconds?: number };
+  error: {
+    code: AiErrorCode;
+    message: string;
+    retryAfterSeconds?: number;
+    /** Set on `quota_exceeded` / `daily_limit`: ISO instant when the budget resets. */
+    resetsAt?: string;
+  };
 }
 
 export type ChatEvent =
@@ -81,6 +89,7 @@ export type ChatEvent =
       code: AiErrorCode;
       message: string;
       retryAfterSeconds?: number;
+      resetsAt?: string;
     }
   | { type: "done" };
 

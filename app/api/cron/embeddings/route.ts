@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 
 import { assertRuntimeDatabase, getDb } from "@/db/client";
+import { EMBEDDING_MODEL } from "@/convex/lib/gemini";
 import { trackedEmbed } from "@/lib/ai/tracking";
+import { canAttemptSoftAiCall } from "@/lib/data/aiCalls";
 import {
   listTodosMissingEmbeddings,
   updateTodoEmbedding,
@@ -16,6 +18,7 @@ export const runtime = "nodejs";
 /**
  * Vercel Cron replacement for Convex `scheduler.runAfter` embedding backfill.
  * Authorize with `Authorization: Bearer $CRON_SECRET`.
+ * Soft-skips users who are over the per-minute budget or monthly credits.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -34,6 +37,13 @@ export async function GET(request: Request) {
 
     const todoResults = await Promise.allSettled(
       todoRows.map(async (row) => {
+        if (
+          !(await canAttemptSoftAiCall(db, row.userId, {
+            model: EMBEDDING_MODEL,
+          }))
+        ) {
+          throw new Error("skipped: rate limit or quota");
+        }
         const values = await trackedEmbed(
           db,
           { userId: row.userId, feature: "embedding" },
@@ -44,6 +54,13 @@ export async function GET(request: Request) {
     );
     const subResults = await Promise.allSettled(
       subRows.map(async (row) => {
+        if (
+          !(await canAttemptSoftAiCall(db, row.userId, {
+            model: EMBEDDING_MODEL,
+          }))
+        ) {
+          throw new Error("skipped: rate limit or quota");
+        }
         const values = await trackedEmbed(
           db,
           { userId: row.userId, feature: "embedding" },

@@ -1,8 +1,18 @@
 import { and, asc, count, eq, gte, sql } from "drizzle-orm";
 
 import type { AppDb } from "@/db/client";
-import { aiCalls } from "@/db/schema";
+import { aiCalls, aiUsageMonthly } from "@/db/schema";
+import {
+  assertWithinMonthlyQuota,
+  hasMonthlyCreditsRemaining,
+  monthKey,
+} from "@/lib/ai/quota";
 import type { AiCallRecord } from "@/lib/ai/types";
+import {
+  assertFreeTierAllowed,
+  canAttemptFreeTier,
+  resolveGenerationModel,
+} from "@/lib/data/freeTierGuard";
 import { createId } from "@/lib/ids";
 import {
   AI_GENERATIONS_PER_MINUTE,
@@ -11,25 +21,67 @@ import {
   retryAfterSeconds,
 } from "@/convex/lib/rateLimit";
 
+export type AiCallGateOptions = {
+  now?: Date;
+  /**
+   * Gemini model the upcoming call will hit. Defaults to the caller's
+   * generation model (flash-lite for Free users when free-tier is on).
+   */
+  model?: string;
+};
+
+/**
+ * Inserts the `ai_calls` row and increments the caller's current-month
+ * `ai_usage_monthly` rollup in the same transaction, so the rollup is
+ * always exactly as current as the log it's derived from (the
+ * `/api/cron/ai-usage` job only backfills/reconciles past months).
+ */
 export async function recordAiCall(
   db: AppDb,
   record: AiCallRecord,
 ): Promise<void> {
-  await db.insert(aiCalls).values({
-    id: createId("aicall"),
-    userId: record.userId,
-    feature: record.feature,
-    operation: record.operation,
-    model: record.model,
-    status: record.status,
-    errorCode: record.errorCode,
-    attempts: record.attempts,
-    fallbackUsed: record.fallbackUsed,
-    latencyMs: record.latencyMs,
-    inputTokens: record.inputTokens,
-    outputTokens: record.outputTokens,
-    costMicroUsd: record.costMicroUsd,
-    credits: record.credits,
+  const now = new Date();
+  const credits = record.credits ?? 0;
+  const costMicroUsd = record.costMicroUsd ?? 0;
+  const month = monthKey(now);
+
+  await db.transaction(async (tx) => {
+    await tx.insert(aiCalls).values({
+      id: createId("aicall"),
+      userId: record.userId,
+      feature: record.feature,
+      operation: record.operation,
+      model: record.model,
+      status: record.status,
+      errorCode: record.errorCode,
+      attempts: record.attempts,
+      fallbackUsed: record.fallbackUsed,
+      latencyMs: record.latencyMs,
+      inputTokens: record.inputTokens,
+      outputTokens: record.outputTokens,
+      costMicroUsd: record.costMicroUsd,
+      credits: record.credits,
+    });
+
+    await tx
+      .insert(aiUsageMonthly)
+      .values({
+        id: createId("usage"),
+        userId: record.userId,
+        month,
+        creditsUsed: credits,
+        costMicroUsd,
+        callCount: 1,
+      })
+      .onConflictDoUpdate({
+        target: [aiUsageMonthly.userId, aiUsageMonthly.month],
+        set: {
+          creditsUsed: sql`${aiUsageMonthly.creditsUsed} + ${credits}`,
+          costMicroUsd: sql`${aiUsageMonthly.costMicroUsd} + ${costMicroUsd}`,
+          callCount: sql`${aiUsageMonthly.callCount} + 1`,
+          updatedAt: now,
+        },
+      });
   });
 }
 
@@ -65,19 +117,74 @@ export async function checkSoftRateLimit(
   return { retryAfterSeconds: retryAfterSeconds(oldest, Date.now()) };
 }
 
+/** Thrown by `assertNotRateLimited` when the per-minute budget is spent. */
+export class RateLimitedError extends Error {
+  readonly retryAfterSeconds: number;
+
+  constructor(seconds: number) {
+    super(
+      `AI rate limited. Retry in ${seconds}s (limit ${AI_GENERATIONS_PER_MINUTE}/min).`,
+    );
+    this.name = "RateLimitedError";
+    this.retryAfterSeconds = seconds;
+  }
+}
+
 export async function assertNotRateLimited(
   db: AppDb,
   userId: string,
 ): Promise<void> {
   const limited = await checkSoftRateLimit(db, userId);
   if (limited) {
-    const error = new Error(
-      `AI rate limited. Retry in ${limited.retryAfterSeconds}s (limit ${AI_GENERATIONS_PER_MINUTE}/min).`,
-    );
-    (error as Error & { retryAfterSeconds?: number }).retryAfterSeconds =
-      limited.retryAfterSeconds;
-    throw error;
+    throw new RateLimitedError(limited.retryAfterSeconds);
   }
+}
+
+/**
+ * Full gate for a user-initiated AI call on the Neon path:
+ * 1. per-user per-minute rate limit
+ * 2. Free Google tier guards (global RPM/RPD + Free-user daily share)
+ * 3. monthly credit quota
+ *
+ * Convex preview does not call this (rate-limit only there — free-tier
+ * guards are a Neon no-op counterpart, not ported).
+ *
+ * Throws `RateLimitedError`, `FreeTierBusyError`, `DailyFreeLimitError`,
+ * or `QuotaExceededError` — see `lib/data/http.ts` for status mapping.
+ */
+export async function assertAiCallAllowed(
+  db: AppDb,
+  userId: string,
+  options: AiCallGateOptions | Date = {},
+): Promise<void> {
+  const normalized = options instanceof Date ? { now: options } : options ?? {};
+  const now = normalized.now ?? new Date();
+  const model = normalized.model ?? (await resolveGenerationModel(db, userId));
+
+  await assertNotRateLimited(db, userId);
+  await assertFreeTierAllowed(db, userId, model, now);
+  await assertWithinMonthlyQuota(db, userId, now);
+}
+
+/**
+ * Soft gate for best-effort AI calls (embeddings on task create/rename,
+ * the backfill cron): true when neither the per-minute budget, free-tier
+ * guards, nor the monthly credit quota is exhausted. Never throws —
+ * callers skip the AI call and move on when this is false.
+ */
+export async function canAttemptSoftAiCall(
+  db: AppDb,
+  userId: string,
+  options: AiCallGateOptions | Date = {},
+): Promise<boolean> {
+  const normalized = options instanceof Date ? { now: options } : options ?? {};
+  const now = normalized.now ?? new Date();
+  const model = normalized.model ?? (await resolveGenerationModel(db, userId));
+
+  const limited = await checkSoftRateLimit(db, userId);
+  if (limited) return false;
+  if (!(await canAttemptFreeTier(db, userId, model, now))) return false;
+  return hasMonthlyCreditsRemaining(db, userId, now);
 }
 
 export async function listAiCallsForUser(

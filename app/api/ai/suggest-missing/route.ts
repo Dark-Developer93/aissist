@@ -1,5 +1,5 @@
 import { withAuthedDb, jsonOk, jsonError, readJsonBody } from "@/lib/data/http";
-import { assertNotRateLimited } from "@/lib/data/aiCalls";
+import { assertAiCallAllowed } from "@/lib/data/aiCalls";
 import { listIncompleteTodosByProjectId, listTodos } from "@/lib/data/todos";
 import { listIncompleteSubTodos } from "@/lib/data/subTodos";
 import { trackedGenerateText } from "@/lib/ai/tracking";
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
       context?: string;
     }>(request);
 
-    await assertNotRateLimited(db, userId);
+    await assertAiCallAllowed(db, userId);
 
     if (body.mode === "subtasks") {
       if (!body.parentId) return jsonError("parentId required", 400);

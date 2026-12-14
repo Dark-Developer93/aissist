@@ -18,8 +18,10 @@ export function convexSiteUrl(): string {
 }
 
 const FRIENDLY_MESSAGES: Record<AiErrorCode, string> = {
-  rate_limited:
-    "The free Gemini tier is at its per-minute limit. Give it a few seconds and try again.",
+  rate_limited: "AI is busy, try again in a minute",
+  quota_exceeded:
+    "You've used all your AI credits for this month. They'll refresh next month, or ask an admin to change your plan.",
+  daily_limit: "Daily free AI limit reached, resets later today",
   unavailable: "Gemini is busy right now. Please try again in a moment.",
   bad_request: "That request couldn't be processed.",
   unauthorized: "Your session expired. Refresh the page and sign in again.",
@@ -33,11 +35,19 @@ export class AiRequestError extends Error {
 
   readonly retryAfterSeconds?: number;
 
-  constructor(code: AiErrorCode, message?: string, retryAfterSeconds?: number) {
+  readonly resetsAt?: string;
+
+  constructor(
+    code: AiErrorCode,
+    message?: string,
+    retryAfterSeconds?: number,
+    resetsAt?: string,
+  ) {
     super(message || FRIENDLY_MESSAGES[code]);
     this.name = "AiRequestError";
     this.code = code;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.resetsAt = resetsAt;
   }
 }
 
@@ -50,11 +60,27 @@ function isErrorCode(value: unknown): value is AiErrorCode {
 
 function codeForStatus(status: number): AiErrorCode {
   if (status === 401 || status === 403) return "unauthorized";
+  if (status === 402) return "quota_exceeded";
   if (status === 413) return "too_large";
   if (status === 415) return "unsupported_type";
   if (status === 429) return "rate_limited";
   if (status >= 500) return "unavailable";
   return "bad_request";
+}
+
+function formatDailyLimitMessage(resetsAt?: string): string {
+  if (!resetsAt) return FRIENDLY_MESSAGES.daily_limit;
+  const when = new Date(resetsAt);
+  if (Number.isNaN(when.getTime())) return FRIENDLY_MESSAGES.daily_limit;
+  return `Daily free AI limit reached, resets at ${when.toLocaleString(
+    undefined,
+    {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    },
+  )}`;
 }
 
 async function toError(response: Response): Promise<AiRequestError> {
@@ -64,13 +90,19 @@ async function toError(response: Response): Promise<AiRequestError> {
     const code = isErrorCode(body.error?.code)
       ? body.error.code
       : codeForStatus(response.status);
+    const resetsAt = body.error?.resetsAt;
+    const message =
+      code === "daily_limit"
+        ? body.error?.message ?? formatDailyLimitMessage(resetsAt)
+        : body.error?.message;
     return new AiRequestError(
       code,
-      body.error?.message,
+      message,
       body.error?.retryAfterSeconds ??
         (Number.isFinite(retryHeader) && retryHeader > 0
           ? retryHeader
           : undefined),
+      resetsAt,
     );
   } catch {
     return new AiRequestError(codeForStatus(response.status));
@@ -169,12 +201,14 @@ export function describeAiError(error: unknown): {
   code: AiErrorCode;
   message: string;
   retryAfterSeconds?: number;
+  resetsAt?: string;
 } {
   if (error instanceof AiRequestError) {
     return {
       code: error.code,
       message: error.message,
       retryAfterSeconds: error.retryAfterSeconds,
+      resetsAt: error.resetsAt,
     };
   }
   return { code: "internal", message: FRIENDLY_MESSAGES.internal };

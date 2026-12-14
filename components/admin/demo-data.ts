@@ -42,7 +42,7 @@ export const DEMO_ACTIVITY = {
       {
         id: "1",
         feature: "plan_day" as const,
-        model: "gemini-2.0-flash",
+        model: "gemini-3.5-flash-lite",
         status: "success" as const,
         latencyMs: 842,
         inputTokens: 1200,
@@ -59,7 +59,7 @@ export const DEMO_ACTIVITY = {
       {
         id: "2",
         feature: "search" as const,
-        model: "gemini-2.0-flash",
+        model: "gemini-3.5-flash-lite",
         status: "rate_limited" as const,
         latencyMs: 120,
         inputTokens: 200,
@@ -76,7 +76,7 @@ export const DEMO_ACTIVITY = {
       {
         id: "3",
         feature: "weekly_review" as const,
-        model: "gemini-2.0-flash",
+        model: "gemini-3.5-flash-lite",
         status: "error" as const,
         latencyMs: 2100,
         inputTokens: 3000,
@@ -197,6 +197,121 @@ export const DEMO_USERS = {
   total: 4,
   limit: 50,
   offset: 0,
+};
+
+export const DEMO_USAGE = {
+  month: "2026-12",
+  byUser: [
+    {
+      userId: "u1",
+      email: "ada@example.com",
+      name: "Ada",
+      plan: "pro",
+      creditsUsed: 420,
+      costMicroUsd: 4_100_000,
+      costUsd: "$4.10",
+      callCount: 180,
+    },
+    {
+      userId: "u2",
+      email: "lin@example.com",
+      name: "Lin",
+      plan: "free",
+      creditsUsed: 210,
+      costMicroUsd: 1_800_000,
+      costUsd: "$1.80",
+      callCount: 95,
+    },
+  ],
+  byFeature: [
+    {
+      feature: "plan_day",
+      calls: 120,
+      credits: 240,
+      costMicroUsd: 2_000_000,
+      costUsd: "$2.00",
+    },
+    {
+      feature: "search",
+      calls: 400,
+      credits: 40,
+      costMicroUsd: 200_000,
+      costUsd: "$0.20",
+    },
+  ],
+  byModel: [
+    {
+      model: "gemini-3.8-flash",
+      calls: 280,
+      credits: 560,
+      costMicroUsd: 5_000_000,
+      costUsd: "$5.00",
+    },
+    {
+      model: "gemini-embedding-001",
+      calls: 500,
+      credits: 50,
+      costMicroUsd: 300_000,
+      costUsd: "$0.30",
+    },
+  ],
+  totals: {
+    creditsUsed: 630,
+    costMicroUsd: 5_900_000,
+    costUsd: "$5.90",
+    callCount: 275,
+    users: 2,
+  },
+  freeTierToday: {
+    pacificDay: "2026-12-14",
+    resetsAt: "2026-12-15T08:00:00.000Z",
+    byModel: [
+      {
+        model: "gemini-3.8-flash",
+        calls: 4,
+        projectRpd: 20,
+        guardLimit: 18,
+        rpm: 5,
+        rpmGuardLimit: 4,
+        tpm: 250_000,
+        tpmGuardLimit: 200_000,
+      },
+      {
+        model: "gemini-3.5-flash-lite",
+        calls: 120,
+        projectRpd: 500,
+        guardLimit: 450,
+        rpm: 15,
+        rpmGuardLimit: 12,
+        tpm: 250_000,
+        tpmGuardLimit: 200_000,
+      },
+      {
+        model: "gemini-embedding-001",
+        calls: 88,
+        projectRpd: 1000,
+        guardLimit: 900,
+        rpm: 100,
+        rpmGuardLimit: 80,
+        tpm: 30_000,
+        tpmGuardLimit: 24_000,
+      },
+    ],
+    topUsers: [
+      {
+        userId: "u2",
+        email: "lin@example.com",
+        name: "Lin",
+        calls: 12,
+      },
+      {
+        userId: "u1",
+        email: "ada@example.com",
+        name: "Ada",
+        calls: 9,
+      },
+    ],
+  },
 };
 
 export const DEMO_SETTINGS = {

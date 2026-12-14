@@ -26,7 +26,12 @@ export interface ChatMessage {
   status?: string;
   proposals: ProposalItem[];
   sources?: SourceRef[];
-  error?: { code: AiErrorCode; message: string; retryAfterSeconds?: number };
+  error?: {
+    code: AiErrorCode;
+    message: string;
+    retryAfterSeconds?: number;
+    resetsAt?: string;
+  };
   streaming?: boolean;
 }
 
