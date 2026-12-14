@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Sparkles } from "lucide-react";
 
 import Logo from "@/components/brand/Logo";
+import { WeMaAdMark } from "@/components/brand/WeMaAdMark";
 import AddTaskNavButton from "@/components/add-tasks/AddTaskNavButton";
 import UserProfile from "@/components/user-profile/UserProfile";
 import PrimaryNavList from "./PrimaryNavList";
@@ -40,6 +41,11 @@ const Sidebar = () => {
           </p>
         </div>
         <UserProfile />
+        <div className="flex items-center justify-center gap-1.5 text-[10px] uppercase tracking-wide text-brand-muted/70">
+          <span>by</span>
+          <WeMaAdMark variant="icon" height={16} className="rounded-sm" />
+          <span>WeMaAd</span>
+        </div>
       </div>
     </aside>
   );

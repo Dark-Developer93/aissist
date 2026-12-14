@@ -24,4 +24,22 @@ describe("auth email templates", () => {
     expect(welcome).toContain("Welcome to AIssist");
     expect(welcome).toContain("#FAF6EE");
   });
+
+  it("includes the WeMaAd byline logo as an absolute PNG URL", async () => {
+    const verify = await render(
+      VerifyEmail({ name: "Abdullah", url: "https://example.com/verify" }),
+    );
+
+    expect(verify).toContain("/brand/wemaad/wemaad-lockup-light.png");
+    expect(verify).toContain('alt="WeMaAd"');
+  });
+
+  it("includes the AIssist header logo as an absolute PNG URL", async () => {
+    const verify = await render(
+      VerifyEmail({ name: "Abdullah", url: "https://example.com/verify" }),
+    );
+
+    expect(verify).toContain("/brand/aissist/aissist-lockup-light.png");
+    expect(verify).toContain('alt="AIssist"');
+  });
 });
