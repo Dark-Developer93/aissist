@@ -6,6 +6,7 @@ import {
 } from "@/lib/ai/activity";
 import {
   EMBEDDING_MODEL,
+  FALLBACK_GENERATION_MODEL,
   GENERATION_MODEL,
   embedWithMeta,
   generateTextWithFallback,
@@ -15,6 +16,7 @@ import {
 import { computeCostMicroUsd, creditsForCost } from "@/lib/ai/pricing";
 import type { AiCallRecord, AiFeature } from "@/lib/ai/types";
 import { recordAiCall } from "@/lib/data/aiCalls";
+import { resolveGenerationModel } from "@/lib/data/freeTierGuard";
 import { getModelPrices } from "@/lib/data/modelPrices";
 
 /**
@@ -60,15 +62,23 @@ export async function trackedGenerateText(
 ): Promise<{ text: string; meta: GeminiCallMeta }> {
   const startedAt = Date.now();
   const context: CallContext = { ...who, operation: "generate" };
+  const preferredModel = await resolveGenerationModel(db, who.userId).catch(
+    () => GENERATION_MODEL,
+  );
+  // Free users on flash-lite must not fall back to flash (20 RPD pool).
+  const allowFallback = preferredModel === GENERATION_MODEL;
   try {
-    const result = await generateTextWithFallback(request);
+    const result = await generateTextWithFallback(request, {
+      preferredModel,
+      allowFallback,
+    });
     await logOutcome(db, context, startedAt, { ok: true, meta: result.meta });
     return result;
   } catch (error) {
     await logOutcome(db, context, startedAt, {
       ok: false,
       error,
-      defaultModel: GENERATION_MODEL,
+      defaultModel: preferredModel || FALLBACK_GENERATION_MODEL,
     });
     throw error;
   }

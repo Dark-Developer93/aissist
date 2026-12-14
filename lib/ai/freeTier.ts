@@ -9,9 +9,10 @@ import {
  * Free Google Gemini API tier protection.
  *
  * Production still shares one Google project (FREE tier). Limits are
- * per-project: requests/day (RPD, resets at midnight Pacific) and
- * requests/minute (RPM). These PLACEHOLDER numbers must be replaced with
- * the values shown in Google AI Studio for this project.
+ * per-project: requests/day (RPD, resets at midnight Pacific),
+ * requests/minute (RPM), and tokens/minute (TPM). Defaults match Google
+ * AI Studio for this project; override via GEMINI_RPD_* / GEMINI_RPM_* /
+ * GEMINI_TPM_* env vars.
  *
  * Convex preview path does not enforce these guards (safe no-op).
  */
@@ -28,34 +29,43 @@ export function isGeminiFreeTierEnabled(env: EnvMap = process.env): boolean {
 }
 
 /**
- * PLACEHOLDER project RPD / RPM per model — replace with AI Studio values.
- * Overridable via GEMINI_RPD_* / GEMINI_RPM_* env vars.
+ * Project RPD / RPM / TPM per model from AI Studio (overridable via env).
+ * `gemini-2.0-flash` / `gemini-1.5-flash` are unavailable on free tier (0 RPD)
+ * and must not be called live.
  */
 export type FreeTierModelLimits = {
   /** Project requests-per-day (Pacific). */
   rpd: number;
   /** Project requests-per-minute. */
   rpm: number;
+  /** Project tokens-per-minute. */
+  tpm: number;
 };
 
-const PLACEHOLDER_LIMITS: Record<string, FreeTierModelLimits> = {
-  // PLACEHOLDER — replace with AI Studio RPD/RPM for gemini-3.8-flash
-  [GENERATION_MODEL]: { rpd: 250, rpm: 10 },
-  // PLACEHOLDER — replace with AI Studio RPD/RPM for gemini-3.5-flash-lite
-  [FALLBACK_GENERATION_MODEL]: { rpd: 1000, rpm: 15 },
-  // PLACEHOLDER — replace with AI Studio RPD/RPM for gemini-embedding-001
-  [EMBEDDING_MODEL]: { rpd: 1000, rpm: 100 },
+const AI_STUDIO_LIMITS: Record<string, FreeTierModelLimits> = {
+  // AI Studio: gemini-3.8-flash — 5 RPM, 250K TPM, 20 RPD
+  [GENERATION_MODEL]: { rpd: 20, rpm: 5, tpm: 250_000 },
+  // AI Studio: gemini-3.5-flash-lite — 15 RPM, 250K TPM, 500 RPD
+  [FALLBACK_GENERATION_MODEL]: { rpd: 500, rpm: 15, tpm: 250_000 },
+  // AI Studio: gemini-embedding-001 — 100 RPM, 30K TPM, 1,000 RPD
+  [EMBEDDING_MODEL]: { rpd: 1000, rpm: 100, tpm: 30_000 },
 };
 
-const ENV_KEYS: Record<string, { rpd: string; rpm: string }> = {
-  [GENERATION_MODEL]: { rpd: "GEMINI_RPD_FLASH", rpm: "GEMINI_RPM_FLASH" },
+const ENV_KEYS: Record<string, { rpd: string; rpm: string; tpm: string }> = {
+  [GENERATION_MODEL]: {
+    rpd: "GEMINI_RPD_FLASH",
+    rpm: "GEMINI_RPM_FLASH",
+    tpm: "GEMINI_TPM_FLASH",
+  },
   [FALLBACK_GENERATION_MODEL]: {
     rpd: "GEMINI_RPD_FLASH_LITE",
     rpm: "GEMINI_RPM_FLASH_LITE",
+    tpm: "GEMINI_TPM_FLASH_LITE",
   },
   [EMBEDDING_MODEL]: {
     rpd: "GEMINI_RPD_EMBEDDING",
     rpm: "GEMINI_RPM_EMBEDDING",
+    tpm: "GEMINI_TPM_EMBEDDING",
   },
 };
 
@@ -73,23 +83,25 @@ function parseUnitInterval(raw: string | undefined, fallback: number): number {
 
 /** Models the app actually calls (live Gemini IDs). */
 export function freeTierTrackedModels(): string[] {
-  return Object.keys(PLACEHOLDER_LIMITS);
+  return Object.keys(AI_STUDIO_LIMITS);
 }
 
 export function getModelFreeTierLimits(
   model: string,
   env: EnvMap = process.env,
 ): FreeTierModelLimits {
-  const placeholders = PLACEHOLDER_LIMITS[model] ?? {
-    // Unknown model: conservative placeholder so a new ID cannot bypass guards
-    rpd: 250,
-    rpm: 10,
+  const defaults = AI_STUDIO_LIMITS[model] ?? {
+    // Unknown / unavailable model: block aggressively
+    rpd: 1,
+    rpm: 1,
+    tpm: 1_000,
   };
   const keys = ENV_KEYS[model];
-  if (!keys) return placeholders;
+  if (!keys) return defaults;
   return {
-    rpd: parsePositiveInt(env[keys.rpd], placeholders.rpd),
-    rpm: parsePositiveInt(env[keys.rpm], placeholders.rpm),
+    rpd: parsePositiveInt(env[keys.rpd], defaults.rpd),
+    rpm: parsePositiveInt(env[keys.rpm], defaults.rpm),
+    tpm: parsePositiveInt(env[keys.tpm], defaults.tpm),
   };
 }
 
@@ -102,9 +114,13 @@ export function globalRpdGuardRatio(env: EnvMap = process.env): number {
   return parseUnitInterval(env.GEMINI_RPD_GUARD_RATIO, 0.9);
 }
 
-/** App-wide per-minute ceiling as a fraction of project RPM (default 80%). */
+/** App-wide per-minute ceiling as a fraction of project RPM/TPM (default 80%). */
 export function globalRpmGuardRatio(env: EnvMap = process.env): number {
   return parseUnitInterval(env.GEMINI_RPM_GUARD_RATIO, 0.8);
+}
+
+export function globalTpmGuardRatio(env: EnvMap = process.env): number {
+  return parseUnitInterval(env.GEMINI_TPM_GUARD_RATIO, 0.8);
 }
 
 export function perUserDailyCap(
@@ -131,15 +147,39 @@ export function globalRpmGuardLimit(
   return Math.max(1, Math.floor(rpm * globalRpmGuardRatio(env)));
 }
 
+export function globalTpmGuardLimit(
+  model: string,
+  env: EnvMap = process.env,
+): number {
+  const { tpm } = getModelFreeTierLimits(model, env);
+  return Math.max(1, Math.floor(tpm * globalTpmGuardRatio(env)));
+}
+
 /**
- * Free monthly credits must not exceed what daily flash caps allow.
- * Ceiling = per-user flash daily cap × 30 (min 1 credit/generation call).
- * With PLACEHOLDER flash RPD 250 × 5% → 12/day × 30 = 360; keep ≤ that.
+ * When free-tier protection is on, Free non-admin callers generate on
+ * flash-lite (500 RPD) so the scarce flash pool (20 RPD) stays for admins
+ * and paid plans. Embeddings always use EMBEDDING_MODEL.
+ */
+export function generationModelForCaller(options: {
+  plan: string | null | undefined;
+  isAdmin: boolean;
+  env?: EnvMap;
+}): string {
+  const env = options.env ?? process.env;
+  if (!isGeminiFreeTierEnabled(env)) return GENERATION_MODEL;
+  if (options.isAdmin) return GENERATION_MODEL;
+  if (options.plan && options.plan !== "free") return GENERATION_MODEL;
+  return FALLBACK_GENERATION_MODEL;
+}
+
+/**
+ * Free monthly credits must not exceed what daily generation caps allow.
+ * Free users generate on flash-lite: 25/day × 30 = 750 ceiling.
  */
 export function freeMonthlyCreditsFromDailyCaps(
   env: EnvMap = process.env,
 ): number {
-  return perUserDailyCap(GENERATION_MODEL, env) * 30;
+  return perUserDailyCap(FALLBACK_GENERATION_MODEL, env) * 30;
 }
 
 type PacificParts = {
@@ -218,12 +258,10 @@ function zoneOffsetMs(timeZone: string, utc: Date): number {
  */
 export function pacificDayStart(now: Date = new Date()): Date {
   const parts = pacificParts(now);
-  // First guess: treat Pacific wall date as UTC midnight, then subtract offset.
   let guess = new Date(
     Date.UTC(parts.year, parts.month - 1, parts.day, 0, 0, 0, 0),
   );
   guess = new Date(guess.getTime() - zoneOffsetMs(PACIFIC_TZ, guess));
-  // Re-check in case DST made the offset differ at the boundary.
   if (pacificDayKey(guess) !== pacificDayKey(now)) {
     guess = new Date(guess.getTime() + 60 * 60 * 1000);
     const retry = pacificParts(guess);
@@ -232,7 +270,6 @@ export function pacificDayStart(now: Date = new Date()): Date {
     );
     guess = new Date(guess.getTime() - zoneOffsetMs(PACIFIC_TZ, guess));
   }
-  // Snap to the first millisecond of the Pacific day.
   let start = guess.getTime();
   const day = pacificDayKey(now);
   while (pacificDayKey(new Date(start - 1)) === day) {
@@ -247,7 +284,6 @@ export function pacificDayStart(now: Date = new Date()): Date {
 /** Next Pacific midnight after the Pacific day containing `now`. */
 export function nextPacificMidnight(now: Date = new Date()): Date {
   const start = pacificDayStart(now);
-  // Jump well into the following calendar day, then snap to that day's start.
   return pacificDayStart(new Date(start.getTime() + 25 * 60 * 60 * 1000));
 }
 
@@ -287,17 +323,17 @@ export class DailyFreeLimitError extends Error {
   }
 }
 
-/** App-wide RPD or RPM guard — reserve headroom for admins / avoid Google hard limit. */
+/** App-wide RPD / RPM / TPM guard. */
 export class FreeTierBusyError extends Error {
   readonly retryAfterSeconds: number;
 
-  readonly reason: "rpd" | "rpm";
+  readonly reason: "rpd" | "rpm" | "tpm";
 
   readonly model: string;
 
   constructor(options: {
     model: string;
-    reason: "rpd" | "rpm";
+    reason: "rpd" | "rpm" | "tpm";
     retryAfterSeconds?: number;
   }) {
     super("AI is busy, try again in a minute");

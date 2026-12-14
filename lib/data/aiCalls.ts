@@ -2,7 +2,6 @@ import { and, asc, count, eq, gte, sql } from "drizzle-orm";
 
 import type { AppDb } from "@/db/client";
 import { aiCalls, aiUsageMonthly } from "@/db/schema";
-import { GENERATION_MODEL } from "@/convex/lib/gemini";
 import {
   assertWithinMonthlyQuota,
   hasMonthlyCreditsRemaining,
@@ -12,6 +11,7 @@ import type { AiCallRecord } from "@/lib/ai/types";
 import {
   assertFreeTierAllowed,
   canAttemptFreeTier,
+  resolveGenerationModel,
 } from "@/lib/data/freeTierGuard";
 import { createId } from "@/lib/ids";
 import {
@@ -23,7 +23,10 @@ import {
 
 export type AiCallGateOptions = {
   now?: Date;
-  /** Gemini model the upcoming call will hit (defaults to generation model). */
+  /**
+   * Gemini model the upcoming call will hit. Defaults to the caller's
+   * generation model (flash-lite for Free users when free-tier is on).
+   */
   model?: string;
 };
 
@@ -156,7 +159,7 @@ export async function assertAiCallAllowed(
 ): Promise<void> {
   const normalized = options instanceof Date ? { now: options } : options ?? {};
   const now = normalized.now ?? new Date();
-  const model = normalized.model ?? GENERATION_MODEL;
+  const model = normalized.model ?? (await resolveGenerationModel(db, userId));
 
   await assertNotRateLimited(db, userId);
   await assertFreeTierAllowed(db, userId, model, now);
@@ -176,7 +179,7 @@ export async function canAttemptSoftAiCall(
 ): Promise<boolean> {
   const normalized = options instanceof Date ? { now: options } : options ?? {};
   const now = normalized.now ?? new Date();
-  const model = normalized.model ?? GENERATION_MODEL;
+  const model = normalized.model ?? (await resolveGenerationModel(db, userId));
 
   const limited = await checkSoftRateLimit(db, userId);
   if (limited) return false;

@@ -186,6 +186,7 @@ export function UsagePanel({
                   <th className="px-3 py-2 font-medium">Model</th>
                   <th className="px-3 py-2 font-medium">Today</th>
                   <th className="px-3 py-2 font-medium">Guard / RPD</th>
+                  <th className="px-3 py-2 font-medium">RPM / TPM</th>
                 </tr>
               </thead>
               <tbody>
@@ -195,6 +196,11 @@ export function UsagePanel({
                     <td className="px-3 py-2 tabular-nums">{row.calls}</td>
                     <td className="px-3 py-2 tabular-nums">
                       {row.guardLimit} / {row.projectRpd}
+                    </td>
+                    <td className="px-3 py-2 tabular-nums text-xs">
+                      {row.rpmGuardLimit}/{row.rpm} ·{" "}
+                      {(row.tpmGuardLimit / 1000).toFixed(0)}k/
+                      {(row.tpm / 1000).toFixed(0)}k
                     </td>
                   </tr>
                 ))}

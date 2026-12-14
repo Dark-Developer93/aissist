@@ -1,15 +1,20 @@
 /* eslint-disable import/no-extraneous-dependencies -- vitest is a test-only import */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { GENERATION_MODEL } from "@/convex/lib/gemini";
+import {
+  FALLBACK_GENERATION_MODEL,
+  GENERATION_MODEL,
+} from "@/convex/lib/gemini";
 import {
   DailyFreeLimitError,
   FreeTierBusyError,
   freeMonthlyCreditsFromDailyCaps,
   freeUserDailyShare,
+  generationModelForCaller,
   getModelFreeTierLimits,
   globalRpdGuardLimit,
   globalRpmGuardLimit,
+  globalTpmGuardLimit,
   isGeminiFreeTierEnabled,
   nextPacificMidnight,
   pacificDayKey,
@@ -29,59 +34,82 @@ describe("free-tier config", () => {
     expect(isGeminiFreeTierEnabled({ GEMINI_FREE_TIER: "0" })).toBe(false);
   });
 
-  it("uses PLACEHOLDER RPD/RPM and env overrides", () => {
+  it("uses AI Studio RPD/RPM/TPM defaults and env overrides", () => {
     expect(getModelFreeTierLimits(GENERATION_MODEL, {})).toEqual({
-      rpd: 250,
-      rpm: 10,
+      rpd: 20,
+      rpm: 5,
+      tpm: 250_000,
+    });
+    expect(getModelFreeTierLimits(FALLBACK_GENERATION_MODEL, {})).toEqual({
+      rpd: 500,
+      rpm: 15,
+      tpm: 250_000,
     });
     expect(
       getModelFreeTierLimits(GENERATION_MODEL, {
-        GEMINI_RPD_FLASH: "400",
-        GEMINI_RPM_FLASH: "20",
+        GEMINI_RPD_FLASH: "40",
+        GEMINI_RPM_FLASH: "10",
+        GEMINI_TPM_FLASH: "100000",
       }),
-    ).toEqual({ rpd: 400, rpm: 20 });
+    ).toEqual({ rpd: 40, rpm: 10, tpm: 100_000 });
   });
 
-  it("computes per-user daily cap as 5% of RPD (min 1)", () => {
+  it("computes per-user daily caps as 5% of RPD (min 1)", () => {
     expect(freeUserDailyShare({})).toBe(0.05);
-    // 250 * 0.05 = 12.5 → floor 12
-    expect(perUserDailyCap(GENERATION_MODEL, {})).toBe(12);
+    // flash: 20 * 0.05 = 1
+    expect(perUserDailyCap(GENERATION_MODEL, {})).toBe(1);
+    // flash-lite: 500 * 0.05 = 25
+    expect(perUserDailyCap(FALLBACK_GENERATION_MODEL, {})).toBe(25);
+    // embedding: 1000 * 0.05 = 50
+    expect(perUserDailyCap("gemini-embedding-001", {})).toBe(50);
+  });
+
+  it("computes global RPD (90%), RPM (80%), and TPM (80%) guards", () => {
+    expect(globalRpdGuardLimit(FALLBACK_GENERATION_MODEL, {})).toBe(450);
+    expect(globalRpmGuardLimit(FALLBACK_GENERATION_MODEL, {})).toBe(12);
+    expect(globalTpmGuardLimit(FALLBACK_GENERATION_MODEL, {})).toBe(200_000);
+    expect(globalRpdGuardLimit(GENERATION_MODEL, {})).toBe(18);
+    expect(globalRpmGuardLimit(GENERATION_MODEL, {})).toBe(4);
+  });
+
+  it("routes Free non-admins to flash-lite when free tier is on", () => {
     expect(
-      perUserDailyCap(GENERATION_MODEL, {
-        GEMINI_RPD_FLASH: "10",
-        FREE_USER_DAILY_SHARE: "0.05",
+      generationModelForCaller({ plan: "free", isAdmin: false, env: {} }),
+    ).toBe(FALLBACK_GENERATION_MODEL);
+    expect(
+      generationModelForCaller({ plan: "free", isAdmin: true, env: {} }),
+    ).toBe(GENERATION_MODEL);
+    expect(
+      generationModelForCaller({ plan: "pro", isAdmin: false, env: {} }),
+    ).toBe(GENERATION_MODEL);
+    expect(
+      generationModelForCaller({
+        plan: "free",
+        isAdmin: false,
+        env: { GEMINI_FREE_TIER: "false" },
       }),
-    ).toBe(1); // max(1, floor(0.5))
+    ).toBe(GENERATION_MODEL);
   });
 
-  it("computes global RPD (90%) and RPM (80%) guards", () => {
-    expect(globalRpdGuardLimit(GENERATION_MODEL, {})).toBe(225); // floor(250*0.9)
-    expect(globalRpmGuardLimit(GENERATION_MODEL, {})).toBe(8); // floor(10*0.8)
-  });
-
-  it("keeps Free monthly credits under the daily-cap envelope", () => {
-    // 12/day × 30 = 360 ceiling from placeholders
-    expect(freeMonthlyCreditsFromDailyCaps({})).toBe(360);
+  it("keeps Free monthly credits under the flash-lite daily-cap envelope", () => {
+    // 25/day × 30 = 750
+    expect(freeMonthlyCreditsFromDailyCaps({})).toBe(750);
   });
 });
 
 describe("Pacific midnight reset", () => {
   it("keys the Pacific calendar day correctly around UTC midnight", () => {
-    // 2026-12-15 07:30 UTC is still Dec 14 evening in Pacific (PST, UTC-8)
     const latePacific = new Date("2026-12-15T07:30:00.000Z");
     expect(pacificDayKey(latePacific)).toBe("2026-12-14");
-
-    // 2026-12-15 08:00 UTC is midnight PST → Dec 15
     const afterMidnight = new Date("2026-12-15T08:00:00.000Z");
     expect(pacificDayKey(afterMidnight)).toBe("2026-12-15");
   });
 
   it("resolves pacificDayStart to the Pacific midnight instant", () => {
-    const duringDay = new Date("2026-12-14T20:00:00.000Z"); // noon PST
+    const duringDay = new Date("2026-12-14T20:00:00.000Z");
     const start = pacificDayStart(duringDay);
     expect(pacificDayKey(start)).toBe("2026-12-14");
     expect(pacificDayKey(new Date(start.getTime() - 1))).toBe("2026-12-13");
-    // PST (no DST in December): midnight Pacific = 08:00 UTC
     expect(start.toISOString()).toBe("2026-12-14T08:00:00.000Z");
   });
 
@@ -108,9 +136,9 @@ describe("error messages", () => {
   it("DailyFreeLimitError uses the friendly daily message", () => {
     const resetsAt = new Date("2026-12-15T08:00:00.000Z");
     const error = new DailyFreeLimitError({
-      model: GENERATION_MODEL,
-      used: 12,
-      limit: 12,
+      model: FALLBACK_GENERATION_MODEL,
+      used: 25,
+      limit: 25,
       resetsAt,
     });
     expect(error.message).toMatch(/^Daily free AI limit reached, resets at /);
@@ -119,10 +147,10 @@ describe("error messages", () => {
 
   it("FreeTierBusyError uses the busy message", () => {
     const error = new FreeTierBusyError({
-      model: GENERATION_MODEL,
-      reason: "rpd",
+      model: FALLBACK_GENERATION_MODEL,
+      reason: "tpm",
     });
     expect(error.message).toBe("AI is busy, try again in a minute");
-    expect(error.retryAfterSeconds).toBe(60);
+    expect(error.reason).toBe("tpm");
   });
 });

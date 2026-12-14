@@ -12,10 +12,10 @@ export type UserPlan = (typeof userPlanEnum.enumValues)[number];
  * as 1 seat today — see `creditsLimitForPlan`'s `seats` param for the hook
  * a future org feature would use.
  *
- * Free is capped by Google free-tier daily share: PLACEHOLDER flash RPD 250
- * × 5% = 12 requests/day × 30 = 360 credits ceiling (min 1 credit/call).
- * We keep Free at 200 so monthly credits stay comfortably under that
- * envelope while the shared project RPD is still the binding constraint.
+ * Free is capped by Google free-tier daily share on flash-lite (Free users
+ * generate there when GEMINI_FREE_TIER=true): 500 RPD × 5% = 25/day × 30 =
+ * 750 credits ceiling (min 1 credit/call). We keep Free at 200 so monthly
+ * credits stay under that envelope.
  */
 const FREE_MONTHLY_CREDITS = Math.min(200, freeMonthlyCreditsFromDailyCaps());
 

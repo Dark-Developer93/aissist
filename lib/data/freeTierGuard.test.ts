@@ -2,13 +2,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppDb } from "@/db/client";
-import { GENERATION_MODEL } from "@/convex/lib/gemini";
+import { FALLBACK_GENERATION_MODEL } from "@/convex/lib/gemini";
 import { DailyFreeLimitError, FreeTierBusyError } from "@/lib/ai/freeTier";
 
 const mockIsEnabled = vi.fn(() => true);
-const mockPerUserDailyCap = vi.fn(() => 12);
-const mockGlobalRpdGuard = vi.fn(() => 225);
-const mockGlobalRpmGuard = vi.fn(() => 8);
+const mockPerUserDailyCap = vi.fn(() => 25);
+const mockGlobalRpdGuard = vi.fn(() => 450);
+const mockGlobalRpmGuard = vi.fn(() => 12);
+const mockGlobalTpmGuard = vi.fn(() => 200_000);
 const mockPacificDayStart = vi.fn(() => new Date("2026-12-14T08:00:00.000Z"));
 const mockNextPacificMidnight = vi.fn(
   () => new Date("2026-12-15T08:00:00.000Z"),
@@ -25,20 +26,20 @@ vi.mock("@/lib/ai/freeTier", async () => {
     perUserDailyCap: () => mockPerUserDailyCap(),
     globalRpdGuardLimit: () => mockGlobalRpdGuard(),
     globalRpmGuardLimit: () => mockGlobalRpmGuard(),
+    globalTpmGuardLimit: () => mockGlobalTpmGuard(),
     pacificDayStart: () => mockPacificDayStart(),
     nextPacificMidnight: () => mockNextPacificMidnight(),
   };
 });
 
 type CountPlan = {
-  /** Order of count(*) results from successive select().from()... queries. */
+  /** Order: RPM count, TPM sum, RPD count, optional per-user count. */
   counts: number[];
-  /** user.role / user.plan lookups in order. */
   users?: Array<{ role?: string; plan?: string }>;
 };
 
 /**
- * Stub DB: count queries `await select().from().where()` (thenable);
+ * Stub DB: count/sum queries `await select().from().where()` (thenable);
  * user lookups use `.where().limit(1)` and must not consume a count slot.
  */
 function makeDb(plan: CountPlan): AppDb {
@@ -82,35 +83,59 @@ describe("assertFreeTierAllowed", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockIsEnabled.mockReturnValue(true);
-    mockPerUserDailyCap.mockReturnValue(12);
-    mockGlobalRpdGuard.mockReturnValue(225);
-    mockGlobalRpmGuard.mockReturnValue(8);
+    mockPerUserDailyCap.mockReturnValue(25);
+    mockGlobalRpdGuard.mockReturnValue(450);
+    mockGlobalRpmGuard.mockReturnValue(12);
+    mockGlobalTpmGuard.mockReturnValue(200_000);
   });
 
   it("is a no-op when free-tier protection is disabled", async () => {
     mockIsEnabled.mockReturnValue(false);
     const { assertFreeTierAllowed } = await import("./freeTierGuard");
     await expect(
-      assertFreeTierAllowed(makeDb({ counts: [] }), "u1", GENERATION_MODEL),
+      assertFreeTierAllowed(
+        makeDb({ counts: [] }),
+        "u1",
+        FALLBACK_GENERATION_MODEL,
+      ),
     ).resolves.toBeUndefined();
   });
 
   it("throws FreeTierBusyError when app-wide RPM guard is hit", async () => {
     const { assertFreeTierAllowed } = await import("./freeTierGuard");
-    // First count = RPM window (8 >= 8)
     await expect(
-      assertFreeTierAllowed(makeDb({ counts: [8] }), "u1", GENERATION_MODEL),
+      assertFreeTierAllowed(
+        makeDb({ counts: [12] }),
+        "u1",
+        FALLBACK_GENERATION_MODEL,
+      ),
     ).rejects.toBeInstanceOf(FreeTierBusyError);
+  });
+
+  it("throws FreeTierBusyError when app-wide TPM guard is hit", async () => {
+    const { assertFreeTierAllowed } = await import("./freeTierGuard");
+    // RPM ok (0), TPM at guard
+    await expect(
+      assertFreeTierAllowed(
+        makeDb({ counts: [0, 200_000] }),
+        "u1",
+        FALLBACK_GENERATION_MODEL,
+      ),
+    ).rejects.toMatchObject({
+      name: "FreeTierBusyError",
+      reason: "tpm",
+      message: "AI is busy, try again in a minute",
+    });
   });
 
   it("throws FreeTierBusyError when app-wide RPD guard is hit", async () => {
     const { assertFreeTierAllowed } = await import("./freeTierGuard");
-    // RPM ok (0), RPD at guard (225)
+    // RPM 0, TPM 0, RPD at guard
     await expect(
       assertFreeTierAllowed(
-        makeDb({ counts: [0, 225] }),
+        makeDb({ counts: [0, 0, 450] }),
         "u1",
-        GENERATION_MODEL,
+        FALLBACK_GENERATION_MODEL,
       ),
     ).rejects.toMatchObject({
       name: "FreeTierBusyError",
@@ -121,39 +146,36 @@ describe("assertFreeTierAllowed", () => {
 
   it("throws DailyFreeLimitError when a Free user hits their daily share", async () => {
     const { assertFreeTierAllowed } = await import("./freeTierGuard");
-    // RPM 0, RPD 10, user lookup (role), plan lookup, user daily count 12
     await expect(
       assertFreeTierAllowed(
         makeDb({
-          counts: [0, 10, 12],
-          users: [{ role: "user" }, { plan: "free" }],
+          counts: [0, 0, 10, 25],
+          users: [{ role: "user", plan: "free" }],
         }),
         "u1",
-        GENERATION_MODEL,
+        FALLBACK_GENERATION_MODEL,
       ),
     ).rejects.toBeInstanceOf(DailyFreeLimitError);
   });
 
   it("lets admins bypass the per-user daily cap but not the global guard", async () => {
     const { assertFreeTierAllowed } = await import("./freeTierGuard");
-    // RPM 0, RPD 10, admin role → skip per-user
     await expect(
       assertFreeTierAllowed(
         makeDb({
-          counts: [0, 10],
-          users: [{ role: "admin" }],
+          counts: [0, 0, 10],
+          users: [{ role: "admin", plan: "free" }],
         }),
         "admin1",
-        GENERATION_MODEL,
+        FALLBACK_GENERATION_MODEL,
       ),
     ).resolves.toBeUndefined();
 
-    // Global RPD still blocks admins
     await expect(
       assertFreeTierAllowed(
-        makeDb({ counts: [0, 225] }),
+        makeDb({ counts: [0, 0, 450] }),
         "admin1",
-        GENERATION_MODEL,
+        FALLBACK_GENERATION_MODEL,
       ),
     ).rejects.toBeInstanceOf(FreeTierBusyError);
   });
@@ -163,11 +185,11 @@ describe("assertFreeTierAllowed", () => {
     await expect(
       assertFreeTierAllowed(
         makeDb({
-          counts: [0, 10],
-          users: [{ role: "user" }, { plan: "pro" }],
+          counts: [0, 0, 10],
+          users: [{ role: "user", plan: "pro" }],
         }),
         "pro1",
-        GENERATION_MODEL,
+        FALLBACK_GENERATION_MODEL,
       ),
     ).resolves.toBeUndefined();
   });
@@ -177,11 +199,11 @@ describe("assertFreeTierAllowed", () => {
     await expect(
       assertFreeTierAllowed(
         makeDb({
-          counts: [0, 10, 3],
-          users: [{ role: "user" }, { plan: "free" }],
+          counts: [0, 1000, 10, 3],
+          users: [{ role: "user", plan: "free" }],
         }),
         "u1",
-        GENERATION_MODEL,
+        FALLBACK_GENERATION_MODEL,
       ),
     ).resolves.toBeUndefined();
   });

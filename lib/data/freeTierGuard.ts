@@ -2,15 +2,17 @@ import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 
 import type { AppDb } from "@/db/client";
 import { aiCalls, user } from "@/db/schema";
-import { GENERATION_MODEL } from "@/convex/lib/gemini";
+import { FALLBACK_GENERATION_MODEL } from "@/convex/lib/gemini";
 import { isAdminRole } from "@/lib/admin/roles";
 import {
   DailyFreeLimitError,
   FreeTierBusyError,
   freeTierTrackedModels,
+  generationModelForCaller,
   getModelFreeTierLimits,
   globalRpdGuardLimit,
   globalRpmGuardLimit,
+  globalTpmGuardLimit,
   isGeminiFreeTierEnabled,
   nextPacificMidnight,
   pacificDayKey,
@@ -37,13 +39,47 @@ async function countCallsSince(
   return Number(rows[0]?.value ?? 0);
 }
 
-async function viewerIsAdminUser(db: AppDb, userId: string): Promise<boolean> {
+/** Tokens used for `model` in the window (input + output; nulls as 0). */
+async function sumTokensSince(
+  db: AppDb,
+  options: { model: string; since: Date },
+): Promise<number> {
+  const rows = await db
+    .select({
+      value: sql<number>`coalesce(sum(coalesce(${aiCalls.inputTokens}, 0) + coalesce(${aiCalls.outputTokens}, 0)), 0)::int`,
+    })
+    .from(aiCalls)
+    .where(
+      and(
+        eq(aiCalls.model, options.model),
+        gte(aiCalls.createdAt, options.since),
+      ),
+    );
+  return Number(rows[0]?.value ?? 0);
+}
+
+async function loadCallerContext(
+  db: AppDb,
+  userId: string,
+): Promise<{ isAdmin: boolean; plan: string | null }> {
   const [row] = await db
-    .select({ role: user.role })
+    .select({ role: user.role, plan: user.plan })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1);
-  return isAdminRole(row?.role);
+  return {
+    isAdmin: isAdminRole(row?.role),
+    plan: row?.plan ?? null,
+  };
+}
+
+/** Neon generation model for this caller (flash vs flash-lite). */
+export async function resolveGenerationModel(
+  db: AppDb,
+  userId: string,
+): Promise<string> {
+  const { isAdmin, plan } = await loadCallerContext(db, userId);
+  return generationModelForCaller({ plan, isAdmin });
 }
 
 export type FreeTierUsageSnapshot = {
@@ -57,23 +93,27 @@ export type FreeTierUsageSnapshot = {
 };
 
 /**
- * Today's Free-tier request budget for the primary generation model
- * (shown in the usage meter). Admins still see the Free-user cap for
- * visibility; enforcement bypasses only the per-user throw.
+ * Today's Free-tier request budget for the caller's generation model
+ * (flash-lite for Free users; flash for admins/paid). Shown in the meter.
  */
 export async function getFreeTierUsageForUser(
   db: AppDb,
   userId: string,
-  now: Date = new Date(),
-  model: string = GENERATION_MODEL,
+  options: { now?: Date; model?: string } = {},
 ): Promise<FreeTierUsageSnapshot> {
+  const now = options.now ?? new Date();
+  const resolved =
+    options.model ??
+    (await resolveGenerationModel(db, userId).catch(
+      () => FALLBACK_GENERATION_MODEL,
+    ));
   const enabled = isGeminiFreeTierEnabled();
-  const dailyCap = perUserDailyCap(model);
+  const dailyCap = perUserDailyCap(resolved);
   const resetsAt = nextPacificMidnight(now);
   if (!enabled) {
     return {
       enabled: false,
-      model,
+      model: resolved,
       usedToday: 0,
       dailyCap,
       remainingToday: dailyCap,
@@ -82,13 +122,13 @@ export async function getFreeTierUsageForUser(
     };
   }
   const usedToday = await countCallsSince(db, {
-    model,
+    model: resolved,
     since: pacificDayStart(now),
     userId,
   });
   return {
     enabled: true,
-    model,
+    model: resolved,
     usedToday,
     dailyCap,
     remainingToday: Math.max(0, dailyCap - usedToday),
@@ -107,6 +147,8 @@ export type AdminFreeTierToday = {
     guardLimit: number;
     rpm: number;
     rpmGuardLimit: number;
+    tpm: number;
+    tpmGuardLimit: number;
   }>;
   topUsers: Array<{
     userId: string;
@@ -135,6 +177,8 @@ export async function getAdminFreeTierToday(
         guardLimit: globalRpdGuardLimit(model),
         rpm: limits.rpm,
         rpmGuardLimit: globalRpmGuardLimit(model),
+        tpm: limits.tpm,
+        tpmGuardLimit: globalTpmGuardLimit(model),
       };
     }),
   );
@@ -168,7 +212,7 @@ export async function getAdminFreeTierToday(
 
 /**
  * Neon free-tier gate. No-op when GEMINI_FREE_TIER is disabled.
- * Order: global RPM → global RPD → per-user daily (admins skip).
+ * Order: global RPM → global TPM → global RPD → per-user daily (admins skip).
  */
 export async function assertFreeTierAllowed(
   db: AppDb,
@@ -192,6 +236,16 @@ export async function assertFreeTierAllowed(
     });
   }
 
+  const tpmUsed = await sumTokensSince(db, { model, since: minuteSince });
+  const tpmLimit = globalTpmGuardLimit(model);
+  if (tpmUsed >= tpmLimit) {
+    throw new FreeTierBusyError({
+      model,
+      reason: "tpm",
+      retryAfterSeconds: 60,
+    });
+  }
+
   const dayStart = pacificDayStart(now);
   const rpdUsed = await countCallsSince(db, { model, since: dayStart });
   const rpdLimit = globalRpdGuardLimit(model);
@@ -203,18 +257,13 @@ export async function assertFreeTierAllowed(
     });
   }
 
-  const isAdmin = await viewerIsAdminUser(db, userId);
+  const { isAdmin, plan } = await loadCallerContext(db, userId);
   if (isAdmin) return;
 
-  const [planRow] = await db
-    .select({ plan: user.plan })
-    .from(user)
-    .where(eq(user.id, userId))
-    .limit(1);
   // Paid plans are not expected on free Gemini forever; still apply the
   // per-user share only to plan `free` so an admin-promoted Pro account
   // isn't capped at 5% while payments are deferred.
-  if (planRow?.plan && planRow.plan !== "free") return;
+  if (plan && plan !== "free") return;
 
   const userUsed = await countCallsSince(db, {
     model,

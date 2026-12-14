@@ -42,7 +42,7 @@ export const DEMO_ACTIVITY = {
       {
         id: "1",
         feature: "plan_day" as const,
-        model: "gemini-2.0-flash",
+        model: "gemini-3.5-flash-lite",
         status: "success" as const,
         latencyMs: 842,
         inputTokens: 1200,
@@ -59,7 +59,7 @@ export const DEMO_ACTIVITY = {
       {
         id: "2",
         feature: "search" as const,
-        model: "gemini-2.0-flash",
+        model: "gemini-3.5-flash-lite",
         status: "rate_limited" as const,
         latencyMs: 120,
         inputTokens: 200,
@@ -76,7 +76,7 @@ export const DEMO_ACTIVITY = {
       {
         id: "3",
         feature: "weekly_review" as const,
-        model: "gemini-2.0-flash",
+        model: "gemini-3.5-flash-lite",
         status: "error" as const,
         latencyMs: 2100,
         inputTokens: 3000,
@@ -268,19 +268,23 @@ export const DEMO_USAGE = {
     byModel: [
       {
         model: "gemini-3.8-flash",
-        calls: 42,
-        projectRpd: 250,
-        guardLimit: 225,
-        rpm: 10,
-        rpmGuardLimit: 8,
+        calls: 4,
+        projectRpd: 20,
+        guardLimit: 18,
+        rpm: 5,
+        rpmGuardLimit: 4,
+        tpm: 250_000,
+        tpmGuardLimit: 200_000,
       },
       {
         model: "gemini-3.5-flash-lite",
-        calls: 3,
-        projectRpd: 1000,
-        guardLimit: 900,
+        calls: 120,
+        projectRpd: 500,
+        guardLimit: 450,
         rpm: 15,
         rpmGuardLimit: 12,
+        tpm: 250_000,
+        tpmGuardLimit: 200_000,
       },
       {
         model: "gemini-embedding-001",
@@ -289,6 +293,8 @@ export const DEMO_USAGE = {
         guardLimit: 900,
         rpm: 100,
         rpmGuardLimit: 80,
+        tpm: 30_000,
+        tpmGuardLimit: 24_000,
       },
     ],
     topUsers: [

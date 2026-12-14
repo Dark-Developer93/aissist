@@ -24,6 +24,7 @@ vi.mock("@/lib/data/freeTierGuard", () => ({
   assertFreeTierAllowed: (...args: unknown[]) =>
     mockAssertFreeTierAllowed(...args),
   canAttemptFreeTier: (...args: unknown[]) => mockCanAttemptFreeTier(...args),
+  resolveGenerationModel: async () => "gemini-3.5-flash-lite",
 }));
 
 /** DB stub whose select chain returns an empty recent-calls window. */

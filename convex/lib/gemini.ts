@@ -18,15 +18,14 @@ import {
 // its default (V8 isolate) runtime with the "browser" export condition, so
 // it resolves to the SDK's fetch-based web build; no "use node" needed.
 
-// gemini-1.5-flash was retired by Google; gemini-3.8-flash is the current
-// GA Flash model (see PR description for the model ids verified against
-// Google's docs).
+// gemini-1.5-flash was retired; gemini-2.0-flash is unavailable on the free
+// Google tier (0 RPD). Do not call either live. gemini-3.8-flash is the
+// primary GA Flash model (scarce free-tier RPD — reserved for admins/paid
+// when GEMINI_FREE_TIER=true).
 export const GENERATION_MODEL = "gemini-3.8-flash";
 
-// Lighter GA Flash model used only when `GENERATION_MODEL` keeps failing
-// with a transient/availability error. It is a separate, currently
-// available model (own capacity pool), so it gives generation requests a
-// second chance instead of failing outright.
+// Lighter GA Flash model: (1) Free-plan generations when GEMINI_FREE_TIER
+// is on, and (2) transient fallback when primary flash keeps failing.
 export const FALLBACK_GENERATION_MODEL = "gemini-3.5-flash-lite";
 
 // gemini-embedding-001 defaults to 3072-dimensional output, but supports
@@ -195,41 +194,64 @@ async function withRetry<T>(
 
 type BaseMeta = Pick<GeminiCallMeta, "model" | "attempts" | "fallbackUsed">;
 
+export type RunWithFallbackOptions = {
+  /**
+   * Model tried first. Defaults to `GENERATION_MODEL`. Free-tier Free users
+   * pass `FALLBACK_GENERATION_MODEL` so the scarce flash RPD is preserved.
+   */
+  preferredModel?: string;
+  /**
+   * When true (default only if preferred is the primary flash model),
+   * transient failures fall back to flash-lite. Free users on flash-lite
+   * do not fall back to flash (would burn the 20 RPD pool).
+   */
+  allowFallback?: boolean;
+};
+
 /**
- * Runs `operation` on `GENERATION_MODEL`, retrying transient errors with
- * backoff, then on `FALLBACK_GENERATION_MODEL` (with its own retry budget)
- * if the primary model keeps failing for a transient reason. Failures are
- * rethrown as `GeminiCallError` with the attempts made.
+ * Runs `operation` on the preferred model, retrying transient errors with
+ * backoff, then optionally on `FALLBACK_GENERATION_MODEL` if the primary
+ * keeps failing. Failures are rethrown as `GeminiCallError`.
  */
 async function runWithFallback<T>(
   operation: (model: string) => Promise<T>,
   label: string,
+  options: RunWithFallbackOptions = {},
 ): Promise<{ value: T; meta: BaseMeta }> {
+  const primary = options.preferredModel ?? GENERATION_MODEL;
+  const allowFallback = options.allowFallback ?? primary === GENERATION_MODEL;
   const counter: AttemptCounter = { attempts: 0 };
   try {
     const value = await withRetry(
-      () => operation(GENERATION_MODEL),
-      `${label} (${GENERATION_MODEL})`,
+      () => operation(primary),
+      `${label} (${primary})`,
       counter,
     );
     return {
       value,
       meta: {
-        model: GENERATION_MODEL,
+        model: primary,
         attempts: counter.attempts,
         fallbackUsed: false,
       },
     };
   } catch (error) {
-    if (!isRetryableError(error)) {
+    if (!allowFallback || !isRetryableError(error)) {
       throw new GeminiCallError(error, {
-        model: GENERATION_MODEL,
+        model: primary,
+        attempts: counter.attempts,
+        fallbackUsed: false,
+      });
+    }
+    if (primary === FALLBACK_GENERATION_MODEL) {
+      throw new GeminiCallError(error, {
+        model: primary,
         attempts: counter.attempts,
         fallbackUsed: false,
       });
     }
     console.warn(
-      `Gemini model "${GENERATION_MODEL}" unavailable after retries, falling back to "${FALLBACK_GENERATION_MODEL}": ${describeError(error)}`,
+      `Gemini model "${primary}" unavailable after retries, falling back to "${FALLBACK_GENERATION_MODEL}": ${describeError(error)}`,
     );
   }
 
@@ -278,19 +300,24 @@ export interface GenerateRequest {
  */
 export async function generateTextWithFallback(
   request: GenerateRequest,
+  options: RunWithFallbackOptions = {},
 ): Promise<{ text: string; meta: GeminiCallMeta }> {
-  const { value, meta } = await runWithFallback(async (model) => {
-    const response = await getClient().models.generateContent({
-      ...request,
-      model,
-    });
-    if (!response.text) {
-      throw new GeminiResponseError(
-        `Gemini model "${model}" returned an empty response`,
-      );
-    }
-    return response;
-  }, "Gemini generateContent");
+  const { value, meta } = await runWithFallback(
+    async (model) => {
+      const response = await getClient().models.generateContent({
+        ...request,
+        model,
+      });
+      if (!response.text) {
+        throw new GeminiResponseError(
+          `Gemini model "${model}" returned an empty response`,
+        );
+      }
+      return response;
+    },
+    "Gemini generateContent",
+    options,
+  );
   return {
     text: value.text ?? "",
     meta: { ...meta, ...usageOf(value) },
@@ -314,18 +341,25 @@ export async function generateContentWithFallback(
  * receiving the first chunk; once text has been sent to the user a failure
  * is surfaced instead of silently restarting the answer on another model.
  */
-export async function streamWithFallback(request: GenerateRequest): Promise<{
+export async function streamWithFallback(
+  request: GenerateRequest,
+  options: RunWithFallbackOptions = {},
+): Promise<{
   chunks: AsyncGenerator<GenerateContentResponse>;
   meta: BaseMeta;
 }> {
-  const { value, meta } = await runWithFallback(async (model) => {
-    const stream = await getClient().models.generateContentStream({
-      ...request,
-      model,
-    });
-    const first = await stream.next();
-    return { stream, first };
-  }, "Gemini generateContentStream");
+  const { value, meta } = await runWithFallback(
+    async (model) => {
+      const stream = await getClient().models.generateContentStream({
+        ...request,
+        model,
+      });
+      const first = await stream.next();
+      return { stream, first };
+    },
+    "Gemini generateContentStream",
+    options,
+  );
 
   async function* chunks(): AsyncGenerator<GenerateContentResponse> {
     if (!value.first.done) {
