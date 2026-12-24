@@ -1,82 +1,80 @@
 # aissist
 
-aissist is a personal task manager with an AI assistant. Capture tasks by hand, from natural language, or from a voice note / photo; search them semantically; plan your day; and review the week — always with confirmations before the assistant writes anything.
+An AI task manager. Add tasks in plain language, search them by meaning, plan your day, and ask an assistant to reorganize your list. The assistant proposes each change, and nothing is saved until you confirm it.
 
-The backend is migrating from Convex to **Neon Postgres + Better Auth**. See [`docs/neon-migration.md`](./docs/neon-migration.md). Production still runs on Convex until Abdullah approves cutover.
+**[Live demo](https://aissist.wemaad.net)** (free sign-up with email)
+
+![The Today view in aissist, with overdue and due tasks, the Plan my day button and the Ask AI assistant](./docs/images/today.png)
+
+## Features
+
+- **Assistant:** ask for changes in chat, such as "Move everything due Friday to Monday". Each change appears as a card to confirm or dismiss.
+- **Ask:** get answers about your own tasks, with links to the tasks used as sources.
+- **Semantic search:** find tasks by meaning, not only by exact words.
+- **Planning:** Plan my day orders today's tasks, and the weekly review looks back at the week.
+- **Quick add and suggestions:** turn a sentence into a task, spot duplicates, and get suggestions for missing tasks.
+- **Teams:** shared workspaces with invites and roles.
+
+## How the AI works
+
+- **Tool calling:** the assistant reads tasks through typed tools and streams its answer. Its write tools only create proposals. A separate endpoint applies a change after the user confirms it.
+- **Retrieval (RAG):** tasks are embedded with `gemini-embedding-001` and searched by cosine similarity in Postgres with pgvector. Ask answers only from the retrieved tasks and cites them.
+- **Prompt injection:** the prompts tell the model to treat task text as data and to ignore instructions inside it. The confirmation step is the second line of defense.
+- **Reliability:** Gemini calls use timeouts, retries with backoff, and a lighter fallback model.
+- **Cost control:** calls are logged with tokens and cost, and each plan has a monthly credit limit.
+
+The main code is in [`lib/ai`](./lib/ai), [`app/api/ai`](./app/api/ai) and [`convex/lib/assistant`](./convex/lib/assistant).
 
 ## Stack
 
-- **Next.js 14** (App Router) + TypeScript + Tailwind
-- **Convex** (current production data / AI HTTP) — kept until phase 4
-- **Neon Postgres + Drizzle + pgvector** (migration target)
-- **Better Auth** email/password only for now; legacy Google via NextAuth at `/api/convex-auth`
-- **Nodemailer + React Email** — from `aissist <aissist@wemaad.net>` (Gmail send-as)
-- **Google Gemini** via `@google/genai`
-- **Yarn 1.22.19** and **Node 26.x** (see `package.json` `engines`)
+- **App:** Next.js 14 (App Router), TypeScript, Tailwind CSS, TanStack Query
+- **Data:** Neon Postgres, Drizzle ORM, pgvector
+- **AI:** Google Gemini through `@google/genai`
+- **Auth and email:** Better Auth (email and password), Nodemailer, React Email
+- **Quality:** Vitest, ESLint, and GitHub Actions for type checks, lint, tests and build
+- **Hosting:** Vercel
 
-## Local setup
+## Run it locally
 
-1. Install Node 26 and Yarn 1.22.19.
-2. Clone the repo and install dependencies:
+You need Node 26, Yarn 1.22.19, a Postgres database with the pgvector extension, a Gemini API key, and an SMTP account for the verification email.
+
+1. Install the dependencies:
 
    ```bash
    yarn install
    ```
 
-3. Copy `.env.example` to `.env.local` and fill in placeholder values with real secrets (never commit them).
-4. For the Convex path: create or link a Convex project, then `npx convex dev`.
-5. For the Neon path (optional until cutover): run Postgres with pgvector, set `DATABASE_URL`, then `yarn db:migrate`. Set `NEXT_PUBLIC_DATA_BACKEND=neon` to exercise Drizzle APIs.
-6. Run the Next.js app:
+2. Copy the example environment file and fill in your own values:
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+   Set `NEXT_PUBLIC_DATA_BACKEND=neon`. The variables are described in [docs/deployment.md](./docs/deployment.md#environment-variables).
+
+3. Create the tables. This command needs `DATABASE_URL_UNPOOLED` or `DATABASE_URL` in your shell:
+
+   ```bash
+   yarn db:migrate
+   ```
+
+4. Start the app and open [http://localhost:3000](http://localhost:3000):
 
    ```bash
    yarn dev
    ```
 
-Open [http://localhost:3000](http://localhost:3000).
-
-Auth pages (Better Auth): `/auth/login`, `/auth/signup`, `/auth/verify`, `/auth/forgot-password`, `/auth/reset-password`.
-
-## Environment variables
-
-See `.env.example` for every variable with placeholder values only.
-
-| Variable | Where | Purpose |
-| --- | --- | --- |
-| `DATABASE_URL` / `DATABASE_URL_UNPOOLED` | Next.js (Neon path) | Postgres pooled / migration URLs |
-| `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` | Next.js | Better Auth |
-| `EMAIL_SERVER_*` / `EMAIL_FROM` | Next.js | SMTP; default from `aissist <aissist@wemaad.net>` |
-| `NEXT_PUBLIC_DATA_BACKEND` | Next.js | `convex` (default) or `neon` |
-| `CRON_SECRET` | Next.js | Bearer for `/api/cron/*` |
-| `NEXT_PUBLIC_CONVEX_URL` | Next.js | Convex deployment URL |
-| `AUTH_SECRET` | Next.js | Auth.js session secret (Convex path) |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Next.js | Google OAuth (Convex NextAuth; unused by Better Auth for now) |
-| `CONVEX_AUTH_PRIVATE_KEY` / `JWKS` | Next.js (+ Convex `JWKS`) | Convex JWT signing |
-| `CONVEX_AUTH_ADAPTER_SECRET` | Next.js + Convex | Protects Auth.js adapter mutations |
-| `GEMINI_API_KEY` | Convex (+ Neon AI routes) | Gemini API access |
-| `ADMIN_EMAILS` | Convex (optional) | Comma-separated admin allowlist for AI activity |
-| `AI_ALLOWED_ORIGINS` | Convex (optional) | Extra CORS origins for `/ai/*` |
-
 ## Scripts
 
 | Script | What it does |
 | --- | --- |
-| `yarn dev` | Next.js development server |
-| `yarn build` | Production build |
-| `yarn start` | Serve the production build |
-| `yarn lint` | Typecheck (`tsc --noEmit`) and ESLint |
-| `yarn test` | Vitest unit tests |
-| `yarn db:generate` / `yarn db:migrate` / `yarn db:studio` | Drizzle |
-| `npx convex dev` | Local Convex backend + codegen |
+| `yarn dev` | Start the development server |
+| `yarn build` / `yarn start` | Build and serve the production app |
+| `yarn lint` | Type check and ESLint |
+| `yarn test` | Unit tests |
+| `yarn db:generate` / `yarn db:migrate` / `yarn db:studio` | Drizzle migrations and studio |
 
-## Security notes
+## More documentation
 
-- Public Convex functions require a signed-in user and only read/write that user's data (shared system projects/labels stay readable).
-- Neon `/api/data/*` and `/api/ai/*` use Better Auth sessions + ownership checks.
-- Assistant and capture writes go through confirm cards / review UIs before anything is saved.
-- Gemini usage is rate-limited per user (shared free-tier budget).
-
-## Deploy
-
-- **Vercel** hosts the Next.js app. Preview and production currently share the Convex deployment `calculating-porpoise-264`, so Convex function signature changes must stay backward compatible and schema changes must be additive.
-- Deploy Convex explicitly when backend code changes (`npx convex deploy`). This repo's PRs do not auto-deploy Convex.
-- Neon cutover is separate and requires Abdullah's approval (do not remove `CONVEX_*` / `GOOGLE_*` from Vercel).
+- [Deployment and environment variables](./docs/deployment.md)
+- [Migration from Convex to Neon](./docs/neon-migration.md)
